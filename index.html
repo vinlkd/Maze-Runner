@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#141c19" />
+    <meta name="description" content="Explore a clareira e um labirinto monumental em uma experiência 3D atmosférica inspirada em Maze Runner." />
+    <title>The Glade — O labirinto</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="world" aria-label="Cenário 3D interativo da clareira e do labirinto"></canvas>
+      <div class="vignette" aria-hidden="true"></div>
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="The Glade, início"><svg viewBox="0 0 36 36" fill="none"><path d="M4 31V5h28v26H13V14h10v8h-4M9 31V10h18v16H17" stroke="currentColor" stroke-width="1.5"/></svg><span>THE GLADE<span class="brand-sub">Uma experiência no labirinto</span></span></a>
+        <div class="compass" aria-label="Orientação da câmera"><span>O</span><span>NO</span><b id="heading">N</b><span>NE</span><span>L</span><i></i></div>
+        <div class="top-actions"><button id="sound" class="icon-button" aria-label="Ativar som ambiente" title="Som ambiente"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6"/></svg></button><button id="settings-toggle" class="icon-button" aria-label="Abrir configurações" title="Configurações"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6m8 4v6"/></svg></button><button id="fullscreen" class="icon-button" aria-label="Tela cheia" title="Tela cheia"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button></div>
+      </header>
+      <aside class="location"><span class="live-dot"></span><div><span id="zone-name">A clareira</span><small id="zone-description">Zona segura · Setor central</small></div></aside>
+      <aside id="settings" class="panel settings" hidden><div class="panel-heading">Ajustes do cenário<button id="settings-close" aria-label="Fechar configurações">×</button></div><label>Qualidade gráfica<select id="quality"><option value="high">Alta</option><option value="ultra">Ultra</option><option value="low">Desempenho</option></select></label><label>Hora do dia<input id="time" type="range" min="0" max="100" value="65" /><span id="time-label">Fim de tarde</span></label><label class="check-label">Névoa atmosférica<input type="checkbox" id="fog" checked /></label><label class="check-label">Sombras<input type="checkbox" id="shadows" checked /></label><label class="check-label">Pós-processamento<input type="checkbox" id="effects" checked /></label><p>Ultra aumenta a resolução e a definição das sombras.</p></aside>
+      <div id="crosshair" hidden aria-hidden="true"></div>
+      <section class="intro" id="intro"><div class="chapter"><span></span>Além dos muros</div><h1>THE<br />GLADE<span>.</span></h1><p>O mundo termina nos muros.<br />A sua história começa aqui.</p><button class="primary-button" id="explore"><span>Explorar o labirinto</span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button><div class="intro-note"><span class="keycap">W A S D</span> para mover <span class="separator">/</span> mouse para olhar</div></section>
+      <div class="view-controls" aria-label="Modo de visualização"><button data-view="cinema" class="active" title="Vista cinematográfica"><svg viewBox="0 0 24 24"><path d="M3 6h12v12H3zM15 10l6-3v10l-6-3"/></svg><span>Cinemática</span></button><button data-view="walk" title="Explorar em primeira pessoa"><svg viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="m10 21 2-7 4 7M5 13l4-6 4 1 3 5h4M9 7l1 7h6"/></svg><span>Explorar</span></button><button data-view="aerial" title="Vista aérea"><svg viewBox="0 0 24 24"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></svg><span>Vista aérea</span></button></div>
+      <aside class="map-container"><div class="map-heading"><span id="map-title">O labirinto</span><button id="map-expand" title="Expandir mapa" aria-label="Expandir mapa">↗</button></div><canvas id="minimap" width="460" height="460" aria-label="Mapa do labirinto com sua localização"></canvas><div class="map-caption"><span class="player-dot"></span> Você está aqui<span id="coordinates">024 / 039</span></div></aside>
+      <footer class="bottom-bar"><span class="scene-info"><i></i> Ambiente em tempo real</span><span id="control-hint">Arraste para olhar ao redor <span>·</span> Scroll para aproximar</span><button id="help-button" aria-label="Ver controles">? <span>Controles</span></button></footer>
+      <div id="toast" role="status"></div>
+      <dialog id="help"><button id="help-close" class="dialog-close" aria-label="Fechar ajuda">×</button><span class="chapter">Encontre seu caminho</span><h2>Além da clareira.</h2><p>Entre pelo grande portão ao norte e encontre a saída na borda do labirinto.</p><dl><div><dt>W A S D / ↑ ↓ ← →</dt><dd>Caminhar</dd></div><div><dt>Mouse</dt><dd>Olhar ao redor</dd></div><div><dt>Shift</dt><dd>Correr</dd></div><div><dt>Esc</dt><dd>Soltar o mouse</dd></div><div><dt>M</dt><dd>Expandir o mapa</dd></div><div><dt>V</dt><dd>Trocar de câmera</dd></div></dl><p class="help-small">Na vista cinematográfica ou aérea: arraste para orbitar, use o scroll para aproximar. No celular, use o controle na tela e arraste à direita para olhar.</p></dialog>
+      <div id="mobile-controls" hidden><div id="joystick"><div id="joystick-knob"></div></div><button id="mobile-run">Correr</button></div>
+      <div id="loading"><svg viewBox="0 0 36 36" fill="none"><path d="M4 31V5h28v26H13V14h10v8h-4M9 31V10h18v16H17" stroke="currentColor" stroke-width="1.5"/></svg><span>Construindo o labirinto</span><div><i></i></div></div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
