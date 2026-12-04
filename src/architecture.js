@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { settlement } from './locations.js';
+import { PLAYER_HEIGHT, settlement } from './locations.js';
 import { buildSectorArchitecture } from './sector-architecture.js';
 
 export function buildArchitecture(scene, kit) {
@@ -131,7 +131,7 @@ export function buildArchitecture(scene, kit) {
   for(let z=0;z<25;z++)for(let x=0;x<25;x++){if(x>8&&x<16&&z>8&&z<16)continue;if(random()<.55)block(maps.x-4.6+x*.38,1.28,maps.z-3+z*.25,.035,.2,.24,miniatureMaterial);if(random()<.55)block(maps.x-4.6+x*.38,1.28,maps.z-3+z*.25,.37,.2,.035,miniatureMaterial);}
   block(maps.x,1.23,maps.z,2.6,.05,1.7,cropMaterial);
   for(let i=0;i<8;i++){block(maps.x-8+i*2.1,2,maps.z-7.4,1.4,2.2,.07,whiteCloth);for(let l=0;l<4;l++)block(maps.x-8+i*2.1,1.3+l*.4,maps.z-7.34,range(.5,1.2),.025,.01,timber);}
-  actions.set('maproom',{prompt:'E · Examinar a maquete',inspect:[maps.x+6,1.8,maps.z+4.5],lookAt:[maps.x,1.3,maps.z],message:'A maquete reúne os oito setores. Abra “Locais e setores” para visitar cada região.'});
+  actions.set('maproom',{prompt:'E · Examinar a maquete',inspect:[maps.x+6,PLAYER_HEIGHT,maps.z+4.5],lookAt:[maps.x,1.3,maps.z],message:'A maquete reúne os oito setores. Abra “Locais e setores” para visitar cada região.'});
 
   const tower=site('tower');constructionCounts.tower=1;
   for(const xx of [-4,4])for(const zz of [-4,4]){cylinder(tower.x+xx,11,tower.z+zz,.35,.22,22,bark);addCollider(tower.x+xx,tower.z+zz,.7,.7);}
@@ -143,7 +143,7 @@ export function buildArchitecture(scene, kit) {
   for(let i=0;i<52;i++)beam([tower.x-.9,.4+i*.4,tower.z+5],[tower.x+.9,.4+i*.4,tower.z+5],.07);
   sign('Vigia',tower.x,4,tower.z+5.1,5);
   upperFloors.push({minX:tower.x-5,maxX:tower.x+5,minZ:tower.z-5,maxZ:tower.z+5,height:21.3});
-  actions.set('tower',{prompt:'E · Subir na torre',destination:[tower.x,23.1,tower.z],return:[...tower.entry]});
+  actions.set('tower',{prompt:'E · Subir na torre',destination:[tower.x,21.3+PLAYER_HEIGHT,tower.z],return:[...tower.entry]});
 
   const slammer=site('slammer');constructionCounts.slammer=1;fence(slammer.x,slammer.z,slammer.w,slammer.d,2.7);
   for(const side of [-1,1])for(let i=0;i<18;i++){cylinder(slammer.x+side*4.5,1.4,slammer.z-4.5+i*.5,.09,.06,2.8,bark);if(Math.abs(-4.5+i*.5)>1.8)cylinder(slammer.x-4.5+i*.5,1.4,slammer.z+side*4.5,.09,.06,2.8,bark);}

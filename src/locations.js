@@ -1,4 +1,5 @@
 export const WORLD = Object.freeze({ size: 101, cell: 16, mid: 50, clearMin: 43, clearMax: 57, clearingHalf: 120 });
+export const PLAYER_HEIGHT = 2;
 export const POND = Object.freeze({ x: 83, z: -8, rx: 10, rz: 16 });
 
 // Settlement references: the film's handmade huts, Box, and secluded Map Room.

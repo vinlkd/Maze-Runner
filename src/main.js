@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import './style.css';
-import { WORLD, POND, settlement, sectors, locations, trails, distanceToTrail, onBuildingSite } from './locations.js';
+import { WORLD, PLAYER_HEIGHT, POND, settlement, sectors, locations, trails, distanceToTrail, onBuildingSite } from './locations.js';
 import { buildArchitecture } from './architecture.js';
 import { setupExploration } from './region-exploration.js';
 import { generateMaze } from './maze-layout.js';
@@ -238,7 +238,7 @@ const grade=new ShaderPass({uniforms:{tDiffuse:{value:null},time:{value:0}},vert
 
 let mode='cinema',effects=true,elapsed=0,last=performance.now(),frame=0,won=false;
 let yaw=0,pitch=0,locked=false,walkingTime=0;
-const keys=new Set(),player=new THREE.Vector3(0,1.8,27),velocity=new THREE.Vector3();
+const keys=new Set(),player=new THREE.Vector3(0,PLAYER_HEIGHT,27),velocity=new THREE.Vector3();
 const minimap=$('minimap'),mapCtx=minimap.getContext('2d');
 const exploration=setupExploration({camera,player,orbit,architecture,cells,keys,renderer,getMode:()=>mode,isWon:()=>won,toast,toggleMap,focusShadows,mazePlan,setView});
 function drawMap(){exploration.drawMap();}
@@ -267,7 +267,7 @@ $('mobile-run').addEventListener('pointerdown',e=>{e.target.setPointerCapture(e.
 canvas.addEventListener('pointerdown',e=>{if(mode==='walk'&&!locked){touchLook={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);}});
 canvas.addEventListener('pointermove',e=>{if(mode==='walk'&&!locked&&touchLook?.id===e.pointerId){yaw-=(e.clientX-touchLook.x)*.005;pitch=THREE.MathUtils.clamp(pitch-(e.clientY-touchLook.y)*.005,-1.4,1.4);touchLook.x=e.clientX;touchLook.y=e.clientY;}});
 for(const event of ['pointerup','pointercancel'])canvas.addEventListener(event,()=>touchLook=null);
-function movePlayer(dt){if(!$('settings').hidden||!$('atlas').hidden||$('help').open)return;const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joyY;const right=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joyX;const input=new THREE.Vector2(right,forward);if(input.length()>1)input.normalize();const speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?11:5.5;const dx=(Math.cos(yaw)*input.x-Math.sin(yaw)*input.y)*speed*dt,dz=(-Math.sin(yaw)*input.x-Math.cos(yaw)*input.y)*speed*dt;const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.3));for(let i=0;i<steps;i++){if(!collides(player.x+dx/steps,player.z))player.x+=dx/steps;if(!collides(player.x,player.z+dz/steps))player.z+=dz/steps;}player.x=THREE.MathUtils.clamp(player.x,-HALF-12,HALF+12);player.z=THREE.MathUtils.clamp(player.z,-HALF-12,HALF+12);if(input.length()>.1){walkingTime+=dt*speed;exploration.stopInspect();}player.y=exploration.floorHeight(player.x,player.z,player.y)+1.8;camera.position.copy(player);camera.position.y+=Math.sin(walkingTime*1.6)*.045+exploration.eyeOffset;camera.rotation.set(pitch,yaw,0,'YXZ');if(!won&&player.z<-HALF-2){won=true;toast('Você encontrou a saída. O labirinto ficou para trás!');$('zone-name').textContent='Além do labirinto';$('zone-description').textContent='Saída encontrada';}}
+function movePlayer(dt){if(!$('settings').hidden||!$('atlas').hidden||$('help').open)return;const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joyY;const right=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joyX;const input=new THREE.Vector2(right,forward);if(input.length()>1)input.normalize();const speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?11:5.5;const dx=(Math.cos(yaw)*input.x-Math.sin(yaw)*input.y)*speed*dt,dz=(-Math.sin(yaw)*input.x-Math.cos(yaw)*input.y)*speed*dt;const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.3));for(let i=0;i<steps;i++){if(!collides(player.x+dx/steps,player.z))player.x+=dx/steps;if(!collides(player.x,player.z+dz/steps))player.z+=dz/steps;}player.x=THREE.MathUtils.clamp(player.x,-HALF-12,HALF+12);player.z=THREE.MathUtils.clamp(player.z,-HALF-12,HALF+12);if(input.length()>.1){walkingTime+=dt*speed;exploration.stopInspect();}player.y=exploration.floorHeight(player.x,player.z,player.y)+PLAYER_HEIGHT;camera.position.copy(player);camera.position.y+=Math.sin(walkingTime*1.6)*.045+exploration.eyeOffset;camera.rotation.set(pitch,yaw,0,'YXZ');if(!won&&player.z<-HALF-2){won=true;toast('Você encontrou a saída. O labirinto ficou para trás!');$('zone-name').textContent='Além do labirinto';$('zone-description').textContent='Saída encontrada';}}
 
 function toggleMap(){document.querySelector('.map-container').classList.toggle('expanded');$('map-expand').setAttribute('aria-label',document.querySelector('.map-container').classList.contains('expanded')?'Recolher mapa':'Expandir mapa');}
 $('map-expand').addEventListener('click',toggleMap);
