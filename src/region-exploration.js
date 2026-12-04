@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { WORLD, settlement, sectors, locations, sectorNumberAt } from './locations.js';
 const $=id=>document.getElementById(id);
 
-export function setupExploration({camera,player,orbit,architecture,cells,keys,renderer,getMode,isWon,toast,toggleMap,focusShadows,mazePlan}){
+export function setupExploration({camera,player,orbit,architecture,cells,keys,renderer,getMode,isWon,toast,toggleMap,focusShadows,mazePlan,setView}){
   const {size:N,cell:CELL,mid:MID,clearingHalf:GLADE_HALF}=WORLD,HALF=N*CELL/2;
   const minimap=$('minimap'),ctx=minimap.getContext('2d'),discovered=new Set(),markers=[],mapCache=new Map();
-  let interactionLocation=null,inspecting=false,mapMode='global',activeSector=1;
+  let interactionLocation=null,inspecting=false,mapMode='global',activeSector=1,tourActive=false,tourIndex=0,tourZone=-1;
   const numbered=loc=>(loc.number||loc.sectorNumber)?`Setor ${String(loc.number||loc.sectorNumber).padStart(2,'0')} · ${loc.name}`:loc.name;
   function view(){if(mapMode==='global')return {key:'global',minX:-HALF,minZ:-HALF,span:HALF*2};const s=sectors[activeSector-1],b=s.bounds,span=Math.max(s.w,s.d)+64;return {key:s.id,minX:(b.minX+b.maxX-span)/2,minZ:(b.minZ+b.maxZ-span)/2,span};}
   function background(v){
@@ -59,8 +59,10 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
     else{const message=architecture.interact(id);if(message)toast(message);}updateLocation();
   }
   function closeAtlas(){$('atlas').hidden=true;$('atlas-toggle').setAttribute('aria-expanded','false');}
-  function resetTour(){inspecting=false;document.body.classList.remove('touring');closeAtlas();$('zone-name').textContent='A clareira';$('zone-description').textContent='Zona segura · Clareira de 240 m';}
-  function travelTo(loc){
+  function stopSectorTour(){tourActive=false;$('sector-tour-panel').hidden=true;$('sector-tour-toggle').classList.remove('active');$('sector-tour-toggle').setAttribute('aria-pressed','false');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===getMode()));}
+  function resetTour(){stopSectorTour();inspecting=false;document.body.classList.remove('touring');closeAtlas();$('zone-name').textContent='A clareira';$('zone-description').textContent='Zona segura · Clareira de 240 m';}
+  function travelTo(loc,fromTour=false){
+    if(!fromTour)stopSectorTour();
     inspecting=false;if(document.pointerLockElement)document.exitPointerLock();keys.clear();closeAtlas();document.querySelector('.map-container').classList.remove('expanded');
     if(loc.number||loc.sectorNumber){activeSector=loc.number||loc.sectorNumber;mapMode='sector';}else mapMode='global';
     const target=loc.isSector?loc.sites[0]:loc;
@@ -76,8 +78,13 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
   function destination(loc,parent){const button=document.createElement('button');button.className='destination';button.dataset.destination=loc.id;button.style.setProperty('--destination-color',loc.color||'#c7d5ac');const dot=document.createElement('i'),label=document.createElement('span'),small=document.createElement('small'),mark=document.createElement('span');label.textContent=loc.isSector?'Visão geral da região':loc.sectorNumber?`${loc.variant+1}. ${loc.name}`:loc.name;small.textContent=loc.isSector?loc.kind:loc.sectorNumber?`${loc.w} × ${loc.d} m · Visitar zona`:loc.kind;label.append(small);mark.className='visited-mark';button.append(dot,label,mark);button.addEventListener('click',()=>travelTo(loc));parent.append(button);}
   function buildAtlas(){const list=$('atlas-list'),h=document.createElement('h3');h.textContent='A clareira';list.append(h);settlement.forEach(loc=>destination(loc,list));const heading=document.createElement('h3');heading.textContent='Expedições pelos oito setores';list.append(heading);for(const s of sectors){const details=document.createElement('details');details.className='sector-group';const summary=document.createElement('summary'),name=document.createElement('span'),progress=document.createElement('small');name.textContent=`${String(s.number).padStart(2,'0')} · ${s.name}`;progress.dataset.sectorProgress=s.number;progress.textContent='0/6';summary.append(name,progress);details.append(summary);destination(s,details);s.sites.forEach(loc=>destination(loc,details));list.append(details);}$('atlas-toggle').querySelector('span').textContent='48 zonas';}
   buildAtlas();
+  function showTourDestination(){const s=sectors[tourIndex],loc=tourZone<0?s:s.sites[tourZone];travelTo(loc,true);$('tour-counter').textContent=String(tourIndex+1).padStart(2,'0')+' / 08';$('tour-title').textContent=s.name;$('tour-description').textContent=tourZone<0?'Visão geral · '+s.kind:`Zona ${tourZone+1} de 6 · ${loc.name}`;$('sector-tour-panel').hidden=false;$('control-hint').textContent='← → Trocar setor · ↑ ↓ Visitar as zonas';}
+  function startSectorTour(){const selected=activeSector-1;setView('cinema');tourIndex=selected;tourZone=-1;tourActive=true;document.querySelectorAll('[data-view]').forEach(b=>b.classList.remove('active'));$('sector-tour-toggle').classList.add('active');$('sector-tour-toggle').setAttribute('aria-pressed','true');showTourDestination();}
+  function changeTourSector(delta){tourIndex=(tourIndex+delta+sectors.length)%sectors.length;tourZone=-1;showTourDestination();}
+  function handleTourKey(e){e.preventDefault();if(e.repeat)return;if(e.code==='ArrowLeft')changeTourSector(-1);else if(e.code==='ArrowRight')changeTourSector(1);else if(e.code==='ArrowDown'){tourZone=tourZone===5?-1:tourZone+1;showTourDestination();}else if(e.code==='ArrowUp'){tourZone=tourZone===-1?5:tourZone-1;showTourDestination();}}
+  $('sector-tour-toggle').addEventListener('click',()=>tourActive?setView('cinema'):startSectorTour());$('tour-exit').addEventListener('click',()=>setView('cinema'));$('tour-prev').addEventListener('click',()=>changeTourSector(-1));$('tour-next').addEventListener('click',()=>changeTourSector(1));
   $('atlas-toggle').addEventListener('click',()=>{if(document.pointerLockElement)document.exitPointerLock();keys.clear();$('atlas').hidden=!$('atlas').hidden;$('atlas-toggle').setAttribute('aria-expanded',String(!$('atlas').hidden));});$('atlas-close').addEventListener('click',closeAtlas);$('interaction').addEventListener('click',interact);
   $('map-scope').addEventListener('click',()=>{mapMode=mapMode==='global'?'sector':'global';drawMap();});
   minimap.addEventListener('click',e=>{if(!document.querySelector('.map-container').classList.contains('expanded')){toggleMap();drawMap();return;}const rect=minimap.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*460,z=(e.clientY-rect.top)/rect.height*460,hit=markers.map(m=>({...m,d:Math.hypot(m.x-x,m.z-z)})).sort((a,b)=>a.d-b.d)[0];if(hit&&hit.d<18)travelTo(hit.loc);});
-  return {drawMap,updateLocation,interact,floorHeight,resetTour,discovered,stopInspect(){inspecting=false;},get eyeOffset(){return inspecting?1.1:0;}};
+  return {drawMap,updateLocation,interact,floorHeight,resetTour,discovered,handleTourKey,stopInspect(){inspecting=false;},get eyeOffset(){return inspecting?1.1:0;},get tourActive(){return tourActive;},get tourState(){return {active:tourActive,sector:tourIndex+1,zone:tourZone<0?'overview':tourZone+1};}};
 }

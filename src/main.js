@@ -52,7 +52,7 @@ sun.shadow.normalBias = .09;
 sun.shadow.radius = 3;
 scene.add(sun, sun.target);
 const sunOffset=sun.position.clone(),shadowFocus=new THREE.Vector3();
-function focusShadows(x,z,half=180){shadowFocus.set(x,0,z);sun.target.position.copy(shadowFocus);sun.position.copy(sunOffset).add(shadowFocus);Object.assign(sun.shadow.camera,{left:-half,right:half,top:half,bottom:-half});sun.shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;}
+function focusShadows(x,z,half=180){if(scene.fog)scene.fog.density=camera.position.y>220?.0003:.0017;shadowFocus.set(x,0,z);sun.target.position.copy(shadowFocus);sun.position.copy(sunOffset).add(shadowFocus);Object.assign(sun.shadow.camera,{left:-half,right:half,top:half,bottom:-half});sun.shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;}
 scene.add(new THREE.HemisphereLight('#d9e4e8', '#4d5834', 2.0));
 const sky = new Sky();
 sky.scale.setScalar(4800);
@@ -240,7 +240,7 @@ let mode='cinema',effects=true,elapsed=0,last=performance.now(),frame=0,won=fals
 let yaw=0,pitch=0,locked=false,walkingTime=0;
 const keys=new Set(),player=new THREE.Vector3(0,1.8,27),velocity=new THREE.Vector3();
 const minimap=$('minimap'),mapCtx=minimap.getContext('2d');
-const exploration=setupExploration({camera,player,orbit,architecture,cells,keys,renderer,getMode:()=>mode,isWon:()=>won,toast,toggleMap,focusShadows,mazePlan});
+const exploration=setupExploration({camera,player,orbit,architecture,cells,keys,renderer,getMode:()=>mode,isWon:()=>won,toast,toggleMap,focusShadows,mazePlan,setView});
 function drawMap(){exploration.drawMap();}
 window.addEventListener('glade:heading',e=>{yaw=e.detail.yaw;pitch=e.detail.pitch;});
 
@@ -254,7 +254,7 @@ canvas.addEventListener('click',()=>{if(mode==='walk'&&!locked)lockPointer();});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===canvas;if(!locked){keys.clear();velocity.set(0,0,0);}});
 document.addEventListener('mousemove',e=>{if(mode==='walk'&&locked){yaw-=e.movementX*.002;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002,-1.45,1.45);}});
 window.addEventListener('blur',()=>keys.clear());
-window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||$('help').open)return;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(!e.repeat&&e.code==='KeyM')toggleMap();if(!e.repeat&&e.code==='KeyE')exploration.interact();if(!e.repeat&&e.code==='KeyV')setView(['cinema','walk','aerial'][(['cinema','walk','aerial'].indexOf(mode)+1)%3]);});
+window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||$('help').open)return;if(exploration.tourActive&&e.code.startsWith('Arrow')){exploration.handleTourKey(e);return;}if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(!e.repeat&&e.code==='KeyM')toggleMap();if(!e.repeat&&e.code==='KeyE')exploration.interact();if(!e.repeat&&e.code==='KeyV')setView(['cinema','walk','aerial'][(['cinema','walk','aerial'].indexOf(mode)+1)%3]);});
 window.addEventListener('keyup',e=>keys.delete(e.code));
 function collides(x,z){const r=.55;return (colliderGrid.get(Math.floor(x/32)+':'+Math.floor(z/32))||[]).some(c=>x+r>c.minX&&x-r<c.maxX&&z+r>c.minZ&&z-r<c.maxZ)||((x-POND.x)/POND.rx)**2+((z-POND.z)/POND.rz)**2<1;}
 let joyX=0,joyY=0,touchLook=null;
@@ -290,4 +290,4 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last
 resize();drawMap();requestAnimationFrame(animate);
 requestAnimationFrame(()=>{setTimeout(()=>{$('loading').style.opacity='0';setTimeout(()=>$('loading').remove(),750);},350);});
 // Read-only diagnostics for checking rendering and maze connectivity.
-window.__glade={get status(){return{mode,position:player.toArray(),walls:wallData.length,grass:grass.count,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,quality:$('quality').value,worldSide:N*CELL,clearingSide:GLADE_HALF*2,sectorPieces:architecture.sectorArchitecture.pieces,sectorBatches:architecture.sectorArchitecture.batches,buildings:architecture.constructionCounts,liftHeight:architecture.liftHeight,liftTarget:architecture.liftTarget,discovered:[...exploration.discovered]};},locations,maze:{cells,size:N,mid:MID,cellSize:CELL,clearingHalf:GLADE_HALF,routes:mazePlan.routes},navigation:{collides,floorHeight:exploration.floorHeight}};
+window.__glade={get status(){return{mode,position:player.toArray(),walls:wallData.length,grass:grass.count,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,quality:$('quality').value,worldSide:N*CELL,clearingSide:GLADE_HALF*2,sectorTour:exploration.tourState,sectorPieces:architecture.sectorArchitecture.pieces,sectorBatches:architecture.sectorArchitecture.batches,buildings:architecture.constructionCounts,liftHeight:architecture.liftHeight,liftTarget:architecture.liftTarget,discovered:[...exploration.discovered]};},locations,maze:{cells,size:N,mid:MID,cellSize:CELL,clearingHalf:GLADE_HALF,routes:mazePlan.routes},navigation:{collides,floorHeight:exploration.floorHeight}};

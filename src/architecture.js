@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WORLD, settlement, sectors } from './locations.js';
+import { settlement } from './locations.js';
 import { buildSectorArchitecture } from './sector-architecture.js';
 
 export function buildArchitecture(scene, kit) {
