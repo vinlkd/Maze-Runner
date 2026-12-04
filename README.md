@@ -14,6 +14,7 @@ Abra o endereço exibido no terminal. Para gerar a versão de produção, use `n
 ## Exploração
 
 - **WASD ou setas:** caminhar; **Shift:** correr.
+- **Espaço:** pular, com gravidade, aterrissagem, limite de teto e apoio em obstáculos baixos. No celular, use o botão **Pular**.
 - **Mouse:** olhar com o cursor capturado; arrastar também funciona sem captura.
 - **Esc:** liberar o cursor. **V:** alternar câmera. **M:** expandir mapa.
 - Nas câmeras cinematográfica e aérea, arraste para orbitar e use o scroll para aproximar.
@@ -46,7 +47,11 @@ Cada zona final tem um console para acionar uma comporta com **E**. Os Verdugos 
 
 Texturas procedurais geradas localmente, iluminação solar, sombras PCF, bloom, vegetação animada e tratamento de imagem. A interface usa fontes do Google Fonts e possui alternativas locais.
 
+Os setores são identificados apenas por algarismos grandes com aparência de tinta envelhecida nas faces reais das muralhas; as placas suspensas com nomes foram removidas. O personagem mantém 2 metros nominais, com fator de escala visual 2 para se ajustar aos objetos procedurais e colisão de raio 0,7 unidade de cena.
+
 Os ajustes permitem alternar a qualidade, as sombras, a névoa e o pós-processamento, além de mudar a posição do sol. A opção Ultra exige mais da GPU. A geometria estática da clareira é agrupada por material; as muralhas e as estruturas dos setores usam instâncias organizadas em blocos espaciais de 128 metros. Durante a exploração, os blocos distantes deixam de ser renderizados. As colisões usam uma grade espacial, e o desenho base dos mapas é armazenado em cache. As sombras acompanham a exploração e são atualizadas ao mudar de destino ou iluminação.
+
+**Automática** é a qualidade inicial: limita o número de pixels, reduz a distância dos detalhes, usa sombras menores, diminui a densidade da grama e renderiza diretamente, dispensando os passes adicionais de bloom e granulação. A resolução se adapta ao tempo de cada quadro. Alta e Ultra preservam opções mais exigentes. Os shaders são preparados durante o carregamento; as matrizes dos objetos estáticos são congeladas, os mapas e a visibilidade espacial são atualizados em intervalos, e mecanismos fora de vista deixam de ser animados. A aceleração, a frenagem e a orientação da câmera usam suavização baseada no tempo.
 
 Requer navegador moderno com WebGL 2. Os modelos e as texturas são procedurais, sem assets oficiais da franquia.
 
@@ -60,7 +65,8 @@ Referência de direção de arte: [entrevista da Motion Picture Association sobr
 - `src/architecture.js`: construções, cenários dos setores, mobiliário e interações.
 - `src/sector-architecture.js`: seis ambientes por setor, detalhes regionais, mecanismos e instâncias espaciais.
 - `src/region-exploration.js`: atlas, mapas regionais, visita com setas, identificação dos locais e navegação entre destinos.
+- `src/player-motion.js`: aceleração, frenagem, pulo, gravidade e aterrissagem, independentemente da taxa de quadros.
 
 ## Verificações
 
-Execute `npm test` para verificar a cobertura dos oito setores, as 48 zonas, a conectividade de toda a malha, as paredes recíprocas e os quatro portões da clareira em três sementes diferentes. Execute `npm run build` para gerar a versão de produção.
+Execute `npm test` para verificar a cobertura dos oito setores, as 48 zonas, a conectividade de toda a malha, as paredes recíprocas e os quatro portões da clareira em três sementes diferentes, além do pulo em 30/60/120 FPS, limite de teto, frenagem e limpeza do movimento após teleporte. Execute `npm run build` para gerar a versão de produção.

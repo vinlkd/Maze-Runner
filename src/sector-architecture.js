@@ -21,8 +21,8 @@ export function buildSectorArchitecture(scene,kit){
     if(!groups.has(key))groups.set(key,{geo,mat,x:tileX*128+64,z:tileZ*128+64,data:[]});
     const record={x,y,z,sx,sy,sz,ry,rz,quaternion};groups.get(key).data.push(record);pieces++;return record;
   }
-  function block(x,y,z,w,h,d,mat=concrete,solid=false,ry=0,rz=0){if(solid)addCollider(x,z,Math.abs(w*Math.cos(ry))+Math.abs(d*Math.sin(ry)),Math.abs(w*Math.sin(ry))+Math.abs(d*Math.cos(ry)));return emit(box,mat,x,y,z,w,h,d,ry,rz);}
-  function pole(x,y,z,r,h,mat=steel,solid=false){if(solid)addCollider(x,z,r*2,r*2);return emit(cylinder,mat,x,y,z,r,h,r);}
+  function block(x,y,z,w,h,d,mat=concrete,solid=false,ry=0,rz=0){if(solid)addCollider(x,z,Math.abs(w*Math.cos(ry))+Math.abs(d*Math.sin(ry)),Math.abs(w*Math.sin(ry))+Math.abs(d*Math.cos(ry)),y-h/2,y+h/2);return emit(box,mat,x,y,z,w,h,d,ry,rz);}
+  function pole(x,y,z,r,h,mat=steel,solid=false){if(solid)addCollider(x,z,r*2,r*2,y-h/2,y+h/2);return emit(cylinder,mat,x,y,z,r,h,r);}
   function beam(a,b,r=.3,mat=steel){const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),v=bv.clone().sub(av),p=av.add(bv).multiplyScalar(.5);emit(cylinder,mat,p.x,p.y,p.z,r,v.length(),r,0,0,new THREE.Quaternion().setFromUnitVectors(up,v.normalize()));}
   function pipe(x,y,z,length=30,r=.65,axis='z'){const q=axis==='y'?null:new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(axis==='z'?1:0,0,axis==='x'?1:0),Math.PI/2);emit(cylinder,rust,x,y,z,r,length,r,0,0,q);for(const offset of [-length*.35,length*.35]){const yy=y+(axis==='y'?offset:0),xx=x+(axis==='x'?offset:0),zz=z+(axis==='z'?offset:0);emit(ringGeo,steel,xx,yy,zz,r*1.25,r*1.25,r*1.25,axis==='x'?Math.PI/2:0,axis==='y'?Math.PI/2:0);}}
   function arch(x,z,span,y,mat=concrete,angle=0){const r=span/2;emit(archGeo,mat,x,y,z,r,r,span*.35,angle);for(const side of [-1,1])block(x+Math.cos(angle)*side*r,y/2,z-Math.sin(angle)*side*r,2.2,y,2.2,mat,true);}
@@ -179,7 +179,7 @@ export function buildSectorArchitecture(scene,kit){
   }
   for(const item of moving)chunkRegistry.push({mesh:item.mesh,x:item.x,z:item.z});
   return {counts,actions,pieces,batches:groups.size,markings,
-    update(time,dt){for(const item of moving){if(item.spin)item.mesh.rotation.z=time*item.spin;if(item.control)item.mesh.position.y=THREE.MathUtils.lerp(item.mesh.position.y,item.control.target,1-Math.exp(-dt*2));}},
+    update(time,dt){for(const item of moving){if(!item.mesh.visible)continue;if(item.spin)item.mesh.rotation.z=time*item.spin;if(item.control)item.mesh.position.y=THREE.MathUtils.lerp(item.mesh.position.y,item.control.target,1-Math.exp(-dt*2));}},
     interact(id){const c=actions.get(id);if(!c)return null;c.target=c.target>c.base?c.base:c.base+12;return c.target>c.base?'Mecanismo acionado. A comporta foi elevada.':'Mecanismo acionado. A comporta retornou.';},
   };
 }

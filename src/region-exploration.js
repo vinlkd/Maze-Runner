@@ -56,7 +56,7 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
     if(getMode()!=='walk'||!interactionLocation)return;const id=interactionLocation.id,a=architecture.actions.get(id);
     if(a.destination){if(player.y>10)player.set(a.return[0],PLAYER_SCENE_HEIGHT,a.return[1]);else player.set(...a.destination);camera.position.copy(player);renderer.shadowMap.needsUpdate=true;}
     else if(a.inspect){inspecting=!inspecting;player.set(...a.inspect);camera.position.copy(player);camera.position.y+=inspecting?1.1:0;const look=new THREE.Vector3(...a.lookAt).sub(camera.position),yaw=Math.atan2(-look.x,-look.z),pitch=Math.atan2(look.y,Math.hypot(look.x,look.z));camera.rotation.set(pitch,yaw,0,'YXZ');window.dispatchEvent(new CustomEvent('glade:heading',{detail:{yaw,pitch}}));if(inspecting)toast(a.message);}
-    else{const message=architecture.interact(id);if(message)toast(message);}updateLocation();
+    else{const message=architecture.interact(id);if(message)toast(message);}if(a.destination||a.inspect)window.dispatchEvent(new Event('glade:relocate'));updateLocation();
   }
   function closeAtlas(){$('atlas').hidden=true;$('atlas-toggle').setAttribute('aria-expanded','false');}
   function stopSectorTour(){tourActive=false;$('sector-tour-panel').hidden=true;$('sector-tour-toggle').classList.remove('active');$('sector-tour-toggle').setAttribute('aria-pressed','false');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===getMode()));}
@@ -68,7 +68,7 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
     inspecting=false;if(document.pointerLockElement)document.exitPointerLock();keys.clear();closeAtlas();document.querySelector('.map-container').classList.remove('expanded');
     if(loc.number||loc.sectorNumber){activeSector=loc.number||loc.sectorNumber;mapMode='sector';}else mapMode='global';
     const target=loc.isSector?loc.sites[0]:loc;
-    if(getMode()==='walk'){player.set(target.entry[0],PLAYER_SCENE_HEIGHT,target.entry[1]);const yaw=Math.atan2(player.x-target.x,player.z-target.z);camera.position.copy(player);camera.rotation.set(0,yaw,0,'YXZ');window.dispatchEvent(new CustomEvent('glade:heading',{detail:{yaw,pitch:0}}));}
+    if(getMode()==='walk'){player.set(target.entry[0],PLAYER_SCENE_HEIGHT,target.entry[1]);const yaw=Math.atan2(player.x-target.x,player.z-target.z);camera.position.copy(player);camera.rotation.set(0,yaw,0,'YXZ');window.dispatchEvent(new CustomEvent('glade:heading',{detail:{yaw,pitch:0}}));window.dispatchEvent(new Event('glade:relocate'));}
     else{
       if(loc.isSector){const b=loc.bounds,cx=(b.minX+b.maxX)/2,cz=(b.minZ+b.maxZ)/2;camera.position.set(cx+loc.w*.28,loc.d*.85,cz+loc.d*.4);orbit.target.set(cx,5,cz);}
       else if(loc.sectorNumber){camera.position.set(loc.x+loc.w*.23,Math.min(58,loc.d*.48),loc.z+loc.d*.28);orbit.target.set(loc.x,12,loc.z);}

@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --test tests/maze-layout.test.js"
+    "test": "node --test tests/maze-layout.test.js tests/player-motion.test.js"
   },
   "dependencies": {
     "three": "^0.183.0",
