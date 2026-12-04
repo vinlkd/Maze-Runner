@@ -6,7 +6,7 @@ import { WORLD, sectors, sectorSites, sectorNumberAt } from './locations.js';
 // Chambers, their connecting avenues and the surrounding maze share one world.
 export function buildSectorArchitecture(scene,kit){
   const {box,concrete,darkConcrete,rockMat,foliage,ivyMaterial,texture,random,range,addCollider,cells,mazePlan,chunkRegistry,camera}=kit;
-  const groups=new Map(),moving=[],actions=new Map(),counts={},up=new THREE.Vector3(0,1,0);
+  const groups=new Map(),moving=[],actions=new Map(),counts={},markings=[],up=new THREE.Vector3(0,1,0);
   const cylinder=new THREE.CylinderGeometry(1,1,1,10),plane=new THREE.PlaneGeometry(1,1),archGeo=new THREE.TorusGeometry(1,.095,5,18,Math.PI),ringGeo=new THREE.TorusGeometry(1,.055,5,24);
   const steel=new THREE.MeshStandardMaterial({color:'#78837c',metalness:.48,roughness:.6}),rust=new THREE.MeshStandardMaterial({color:'#83674f',metalness:.25,roughness:.88});
   const water=new THREE.MeshPhysicalMaterial({color:'#547b75',roughness:.22,metalness:.15,clearcoat:.7});
@@ -26,9 +26,31 @@ export function buildSectorArchitecture(scene,kit){
   function beam(a,b,r=.3,mat=steel){const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),v=bv.clone().sub(av),p=av.add(bv).multiplyScalar(.5);emit(cylinder,mat,p.x,p.y,p.z,r,v.length(),r,0,0,new THREE.Quaternion().setFromUnitVectors(up,v.normalize()));}
   function pipe(x,y,z,length=30,r=.65,axis='z'){const q=axis==='y'?null:new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(axis==='z'?1:0,0,axis==='x'?1:0),Math.PI/2);emit(cylinder,rust,x,y,z,r,length,r,0,0,q);for(const offset of [-length*.35,length*.35]){const yy=y+(axis==='y'?offset:0),xx=x+(axis==='x'?offset:0),zz=z+(axis==='z'?offset:0);emit(ringGeo,steel,xx,yy,zz,r*1.25,r*1.25,r*1.25,axis==='x'?Math.PI/2:0,axis==='y'?Math.PI/2:0);}}
   function arch(x,z,span,y,mat=concrete,angle=0){const r=span/2;emit(archGeo,mat,x,y,z,r,r,span*.35,angle);for(const side of [-1,1])block(x+Math.cos(angle)*side*r,y/2,z-Math.sin(angle)*side*r,2.2,y,2.2,mat,true);}
-  function sign(text,x,y,z,width=15,angle=0,color='#526052'){
-    const map=texture(256,(ctx,s)=>{ctx.fillStyle=color;ctx.fillRect(0,0,s,s);ctx.strokeStyle='#d3d6bb88';ctx.lineWidth=3;ctx.strokeRect(8,94,240,68);ctx.fillStyle='#e2e3c9';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 18px sans-serif';ctx.fillText(text,128,128,230);});
-    const mat=new THREE.MeshStandardMaterial({map,roughness:.95,side:THREE.DoubleSide});emit(plane,mat,x,y,z,width,width*.3,1,angle);
+  const numberMaterials=sectors.map(s=>{
+    const map=texture(512,(ctx,size)=>{
+      ctx.clearRect(0,0,size,size);ctx.fillStyle='#c8cbb8';ctx.font='900 450px Impact, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(s.number),size/2,size*.54);
+      // Erase small flecks so only weathered paint remains over the concrete.
+      let seed=s.number*9241;const noise=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+      ctx.globalCompositeOperation='destination-out';for(let i=0;i<1900;i++){ctx.globalAlpha=noise()*.55;ctx.fillRect(noise()*size,noise()*size,1+noise()*5,1+noise()*3);}ctx.globalAlpha=1;
+    });
+    return new THREE.MeshStandardMaterial({map,alphaTest:.22,roughness:1,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  });
+  const markedWalls=new Set();
+  function paintSectorNumber(site){
+    const cx=WORLD.mid+Math.round(site.x/WORLD.cell),cz=WORLD.mid+Math.round(site.z/WORLD.cell),reach=Math.ceil(Math.max(site.w,site.d)/WORLD.cell/2)+4,candidates=[];
+    const faces=[{dx:0,dz:-8,nx:0,nz:1,ry:0},{dx:8,dz:0,nx:-1,nz:0,ry:-Math.PI/2},{dx:0,dz:8,nx:0,nz:-1,ry:Math.PI},{dx:-8,dz:0,nx:1,nz:0,ry:Math.PI/2}];
+    for(let row=Math.max(0,cz-reach);row<=Math.min(WORLD.size-1,cz+reach);row++)for(let col=Math.max(0,cx-reach);col<=Math.min(WORLD.size-1,cx+reach);col++){
+      const c=cells[row*WORLD.size+col],wx=(col-WORLD.mid)*WORLD.cell,wz=(row-WORLD.mid)*WORLD.cell;
+      faces.forEach((face,dir)=>{if(!c.walls[dir])return;const x=wx+face.dx,z=wz+face.dz,key=x+':'+z+':'+(dir%2);if(markedWalls.has(key)||sectorNumberAt(x,z)!==site.sectorNumber)return;
+        if((site.x-x)*face.nx+(site.z-z)*face.nz<=0)return;
+        const distance=Math.hypot(x-site.x,z-site.z),behind=z>site.z-20?70:0;
+        candidates.push({x,z,face,col,row,dir,key,score:distance+behind});
+      });
+    }
+    const wall=candidates.sort((a,b)=>a.score-b.score)[0];if(!wall)return;
+    markedWalls.add(wall.key);const x=wall.x+wall.face.nx*1.14,z=wall.z+wall.face.nz*1.14;
+    emit(plane,numberMaterials[site.sectorNumber-1],x,28,z,13.5,24,1,wall.face.ry);
+    markings.push({number:site.sectorNumber,x,y:28,z,wallX:wall.x,wallZ:wall.z,row:wall.row,col:wall.col,direction:wall.dir});
   }
   function basin(x,z,w,d,mat=darkConcrete){block(x,.22,z,w,.44,d,mat);block(x,.47,z,w-1.6,.05,d-1.6,water);addCollider(x,z,w,d);for(const side of [-1,1]){block(x+side*w/2,.55,z,.65,1.1,d,concrete);block(x,.55,z+side*d/2,w,1.1,.65,concrete);}}
   function column(x,z,h=32,mat=concrete,r=1.5){pole(x,h/2,z,r,h,mat,true);block(x,1,z,r*3,2,r*3,mat);block(x,h,z,r*3,1.2,r*3,mat);}
@@ -56,7 +78,7 @@ export function buildSectorArchitecture(scene,kit){
     const before=pieces;
     block(x,.04,z,w-2,.08,d-2,darkConcrete);
     for(const side of [-1,1]){block(x+side*(w/2-6),3,z+d/2-7,3,6,3,mat,true);block(x+side*(w/2-6),6.3,z+d/2-7,4,.7,4,mat);}
-    sign(site.name,x,8,z+d/2-6,Math.min(32,w*.55));
+    paintSectorNumber(site);
     // Service drains, expansion joints and verge rails link architecture to scale.
     for(const side of [-1,1]){block(x+side*10,.09,z,.45,.18,d-6,steel);block(x+side*(w/2-3),.3,z,.55,.6,d-6,mat);}
     if(s.number===1){
@@ -104,13 +126,13 @@ export function buildSectorArchitecture(scene,kit){
       else if(v===1){for(const side of [-1,1])for(let j=0;j<4;j++){const xx=x+side*25,zz=z-38+j*25;lattice(xx,10,zz+8,20,10);block(xx,10,zz,21,.5,18,steel);for(const sx of [-1,1])lattice(xx+sx*10,10,zz,16,10);}}
       else if(v===2){for(const side of [-1,1]){block(x+side*37,.14,z,40,.28,94,recess);for(let j=0;j<52;j++)block(x+side*37,.32,z-46+j*1.8,39,.18,.12,steel);for(const dx of [-20,20])block(x+side*37+dx,.6,z,.6,1.2,94,stripes);}for(let j=0;j<5;j++)block(x,26,z-40+j*20,110,2,5,mat);}
       else if(v===3){for(const side of [-1,1]){griever(x+side*28,z-5);lattice(x+side*28,11,z-28,35,11);pipe(x+side*44,12,z,74,1,'z');}for(let j=0;j<5;j++)block(x,32,z-43+j*20,100,3,6,steel);}
-      else{for(const side of [-1,1]){block(x+side*29,20,z-10,20,40,34,mat,true);for(let j=0;j<6;j++)block(x+side*29,7+j*5,z+7.2,16,2,.25,steel);}block(x,43,z-10,85,4,35,mat);sign('WCKD · Unidade de contenção',x,29,z+8,29);}
+      else{for(const side of [-1,1]){block(x+side*29,20,z-10,20,40,34,mat,true);for(let j=0;j<6;j++)block(x+side*29,7+j*5,z+7.2,16,2,.25,steel);}block(x,43,z-10,85,4,35,mat);}
     }else{
       if(v===0||v===1){const num=v===0?2:3;for(const side of [-1,1])for(let j=0;j<num;j++){const xx=x+side*(v===0?31:25),zz=z-30+j*(60/(num-1));block(xx,14,zz,19,28,15,mat,true);turbine(xx,16,zz+8.1,v===0?8:7,s.number,j);}for(let j=0;j<4;j++)pipe(x,36,z-31+j*20,w-12,1.2,'x');}
       else if(v===2){for(const side of [-1,1])for(let j=0;j<4;j++){const xx=x+side*43,zz=z-35+j*24;block(xx,17,zz,25,34,13,steel,true);gear(xx,17,zz+7.1,10-j*.7,s.number);pipe(xx+side*15,22,zz,44,.6,'y');}}
       else if(v===3){for(const side of [-1,1]){for(let j=0;j<7;j++)pipe(x+side*25,8+j*3,z,95,.65,'z');for(let j=0;j<6;j++)column(x+side*44,z-40+j*16,39,mat,1.3);}for(let j=0;j<6;j++)pipe(x,35,z-40+j*16,95,.7,'x');}
       else if(v===4){for(const side of [-1,1])for(let j=0;j<4;j++){const xx=x+side*29,zz=z-35+j*23;pole(xx,14,zz,6,28,steel,true);for(let l=0;l<10;l++)emit(ringGeo,rust,xx,3+l*2.5,zz,7,7,7,0,Math.PI/2);block(xx,29,zz,13,2,13,signal);}}
-      else{for(const side of [-1,1]){block(x+side*28,24,z-9,18,48,33,mat,true);for(let j=0;j<6;j++)gear(x+side*28,8+j*6,z+8,2.3,s.number);lattice(x+side*28,18,z+22,24,18);}block(x,51,z-9,83,4,36,mat);sign('WCKD · Controle do labirinto',x,33,z+9.2,33);}
+      else{for(const side of [-1,1]){block(x+side*28,24,z-9,18,48,33,mat,true);for(let j=0;j<6;j++)gear(x+side*28,8+j*6,z+8,2.3,s.number);lattice(x+side*28,18,z+22,24,18);}block(x,51,z-9,83,4,36,mat);}
     }
     // A discoverable control station at the end of every regional expedition.
     if(v===5){
@@ -153,10 +175,10 @@ export function buildSectorArchitecture(scene,kit){
     else{block(xx,4,z,.6,8,2,steel);for(const y of [2,4,6])block(xx-side*.5,y,z,1.2,.2,2.5,rust);}
   }
   for(const batch of groups.values()){
-    const mesh=new THREE.InstancedMesh(batch.geo,batch.mat,batch.data.length);batch.data.forEach((p,i)=>{tmp.position.set(p.x,p.y,p.z);tmp.scale.set(p.sx,p.sy,p.sz);tmp.rotation.set(0,p.ry,p.rz);if(p.quaternion)tmp.quaternion.copy(p.quaternion);tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix);});mesh.castShadow=mesh.receiveShadow=true;mesh.computeBoundingSphere();scene.add(mesh);chunkRegistry.push({mesh,x:batch.x,z:batch.z});
+    const mesh=new THREE.InstancedMesh(batch.geo,batch.mat,batch.data.length);batch.data.forEach((p,i)=>{tmp.position.set(p.x,p.y,p.z);tmp.scale.set(p.sx,p.sy,p.sz);tmp.rotation.set(0,p.ry,p.rz);if(p.quaternion)tmp.quaternion.copy(p.quaternion);tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix);});mesh.castShadow=!numberMaterials.includes(batch.mat);mesh.receiveShadow=true;mesh.computeBoundingSphere();scene.add(mesh);chunkRegistry.push({mesh,x:batch.x,z:batch.z});
   }
   for(const item of moving)chunkRegistry.push({mesh:item.mesh,x:item.x,z:item.z});
-  return {counts,actions,pieces,batches:groups.size,
+  return {counts,actions,pieces,batches:groups.size,markings,
     update(time,dt){for(const item of moving){if(item.spin)item.mesh.rotation.z=time*item.spin;if(item.control)item.mesh.position.y=THREE.MathUtils.lerp(item.mesh.position.y,item.control.target,1-Math.exp(-dt*2));}},
     interact(id){const c=actions.get(id);if(!c)return null;c.target=c.target>c.base?c.base:c.base+12;return c.target>c.base?'Mecanismo acionado. A comporta foi elevada.':'Mecanismo acionado. A comporta retornou.';},
   };
