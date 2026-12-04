@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { WORLD, settlement, sectors } from './locations.js';
+import { buildSectorArchitecture } from './sector-architecture.js';
 
 export function buildArchitecture(scene, kit) {
   const { box, timber, bark, concrete, darkConcrete, roofMat, rockMat, foliage, texture, range, random, addCollider } = kit;
@@ -165,84 +166,15 @@ export function buildArchitecture(scene, kit) {
   sign('WCKD · Caixa de suprimentos',0,.8,6.7,10);
   const liftAction={prompt:'E · Acionar a Caixa',target:0};actions.set('box',liftAction);
 
-  // Each outer district occupies its own cleared 48 m courtyard.
-  for(const s of sectors){
-    const x=s.x,z=s.z;constructionCounts[s.id]=1;
-    const tinted=concrete.clone();tinted.color.lerp(new THREE.Color(s.color),.25);
-    block(x,.05,z,45,.1,45,darkConcrete);
-    // Raised thresholds stay at the sides; the central approach remains clear.
-    for(const side of [-1,1]){block(x+side*18,9,z+21,3,18,3,tinted,true);}
-    block(x,18,z+21,39,2,3,tinted);
-    sign(`Setor ${String(s.number).padStart(2,'0')} · ${s.name}`,x,16,z+22.6,24);
-    sign(String(s.number).padStart(2,'0'),x-18,10,z+22.7,6);
-    if(s.number===1){
-      for(const dz of [-12,9]){
-        for(let i=0;i<4;i++){const xx=x-18+i*12;block(xx,12,z+dz,2.2,24,3,tinted,true);}
-        for(const xx of [x-12,x,x+12]){const arch=new THREE.Mesh(new THREE.TorusGeometry(4.8,1.05,6,20,Math.PI),tinted);arch.position.set(xx,17,z+dz);arch.castShadow=arch.receiveShadow=true;scene.add(arch);}
-        block(x,24,z+dz,43,3.2,4,tinted);
-      }
-      for(const dx of [-13,13]){block(x+dx,.45,z,3,.9,38,tinted);block(x+dx,.92,z,2.5,.04,37,water);addCollider(x+dx,z,3,38);}
-    } else if(s.number===2){
-      for(let i=0;i<16;i++){const a=i*2.4,r=range(8,20),xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r;const h=range(3,15);const p=block(xx,h/2,zz,range(1.8,3.2),h,range(2,3.8),tinted,true);p.rotation.z=range(-.12,.12);block(xx,h+.3,zz,3.8,.6,3.8,tinted);}
-      for(let i=0;i<24;i++){const xx=x+range(-20,20),zz=z+range(-20,20);if(Math.abs(xx-x)<4)continue;const m=new THREE.Mesh(new THREE.DodecahedronGeometry(range(.5,1.5),0),rockMat);m.position.set(xx,.5,zz);m.scale.y=.6;m.castShadow=true;scene.add(m);}
-    } else if(s.number===3){
-      for(let i=0;i<7;i++){const zz=z-17+i*5.2;for(const side of [-1,1]){const fin=block(x+side*14,12,zz,2,24,9,tinted);fin.rotation.y=side*.55;addCollider(x+side*14,zz,7,8);block(x+side*20,14,zz,2,28,3,steel);}block(x,27,zz,44,1.4,2.2,steel);}
-      for(const side of [-1,1]){beam([x+side*7,.18,z-21],[x+side*7,.18,z+21],.18,steel);}
-    } else if(s.number===4){
-      for(const dx of [-14,14])for(const dz of [-12,12]){block(x+dx,4,z+dz,5,8,5,tinted,true);const leaves=new THREE.Mesh(new THREE.PlaneGeometry(14,12),foliage);leaves.position.set(x+dx,8,z+dz);leaves.rotation.y=random()*6;leaves.castShadow=true;scene.add(leaves);}
-      for(let i=0;i<11;i++){const a=i*.8,r=range(10,20);const xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r;cylinder(xx,5,zz,.55,.23,10,bark);for(let l=0;l<5;l++){const m=new THREE.Mesh(new THREE.PlaneGeometry(7,7),foliage);m.position.set(xx+range(-3,3),range(9,14),zz+range(-3,3));m.rotation.set(range(-1,1),random()*6,range(-1,1));m.castShadow=true;scene.add(m);}}
-      block(x,.35,z,10,.7,10,tinted);block(x,.73,z,8,.04,8,water);addCollider(x,z,10,10);
-    } else if(s.number===5){
-      for(const dx of [-12,12]){const xx=x+dx;cylinder(xx,3,z,7,7,6,tinted,24);cylinder(xx,6.03,z,6.5,6.5,.06,water,24);addCollider(xx,z,14,14);for(const dz of [-16,16]){const pipe=cylinder(xx,2,z+dz,1,1,8,rust,12);pipe.rotation.x=Math.PI/2;}}
-      for(const dx of [-3,3]){block(x+dx,.22,z,1,.44,40,steel);beam([x+dx,1.3,z-20],[x+dx,1.3,z+20],.07,steel);}for(let i=0;i<30;i++)block(x,.3,z-20+i*1.35,6,.2,.18,steel);
-      for(const dz of [-17,17])block(x,17,z,40,1.4,2,tinted);
-    } else if(s.number===6){
-      for(const dx of [-15,15])for(const dz of [-15,-5,5,15]){block(x+dx,11,z+dz,3,22,3,tinted,true);block(x+dx,22.5,z+dz,5,1,5,tinted);}
-      for(const dx of [-15,15])block(x+dx,24,z,4,2,37,tinted);
-      for(const dz of [-15,15])block(x,24,z+dz,34,2,4,tinted);
-      for(let i=0;i<4;i++){const p=block(x-13+i*8,1,z-10,3,2,8,tinted,true);p.rotation.y=.5;}
-    } else if(s.number===7){
-      // Sealed dark recess: no actual hole in the walkable ground.
-      block(x,.12,z-6,27,.24,21,steel);const black=new THREE.MeshStandardMaterial({color:'#0b1315',roughness:1});block(x,.26,z-6,23,.03,17,black);
-      for(let i=0;i<20;i++)block(x-11+i*1.16,.33,z-6,.14,.14,17,steel);
-      for(const side of [-1,1]){block(x+side*14,10,z-17,4,20,6,tinted,true);block(x+side*14,1,z-6,1,2,22,steel,true);}
-      block(x,19,z-17,32,4,6,tinted);block(x,9,z-17,24,16,.6,steel,true);
-      for(let i=0;i<12;i++){const rail=block(x-11+i*2,9,z-16.6,.45,15,.4,rust);rail.rotation.z=i%2*.04;}
-      sign('WCKD · Acesso restrito',x,14,z-16.2,18);
-    } else if(s.number===8){
-      for(const dx of [-14,14]){
-        block(x+dx,9,z-10,9,18,7,steel,true);
-        const gear=new THREE.Group();for(let t=0;t<16;t++){const a=t/16*Math.PI*2;const tooth=new THREE.Mesh(box,rust);tooth.position.set(Math.cos(a)*5.7,Math.sin(a)*5.7,0);tooth.rotation.z=a;tooth.scale.set(1.5,1.1,1);gear.add(tooth);}const ring=new THREE.Mesh(new THREE.TorusGeometry(4.7,.75,8,32),steel);gear.add(ring);const center=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,1,12),rust);center.rotation.x=Math.PI/2;gear.add(center);for(let a=0;a<Math.PI;a+=Math.PI/3){const spoke=new THREE.Mesh(box,steel);spoke.scale.set(9,.45,.65);spoke.rotation.z=a;gear.add(spoke);}gear.position.set(x+dx,12,z-5.7);scene.add(gear);
-      }
-      for(const dx of [-6,6]){cylinder(x+dx,1.5,z+7,1.2,1.2,3,steel,12);block(x+dx,2,z+7,1.8,1.2,.6,rust);}
-      block(x,23,z-12,42,3,6,tinted);for(let i=0;i<6;i++)beam([x-20,5+i*2,z-14],[x+20,5+i*2,z-14],.13,rust);
-    }
-  }
-  // Regional details extend out of the courtyards and into their approach corridors.
-  const {size,mid,cell,clearingHalf}=WORLD;
-  for(let row=1;row<size-1;row++)for(let col=1;col<size-1;col++){
-    const x=(col-mid)*cell,z=(row-mid)*cell;
-    if(Math.abs(x)<clearingHalf+8&&Math.abs(z)<clearingHalf+8)continue;
-    if(sectors.some(s=>Math.abs(x-s.x)<30&&Math.abs(z-s.z)<30)||random()>.16)continue;
-    const c=kit.cells[row*size+col],angle=(Math.atan2(x,-z)+Math.PI*2)%(Math.PI*2),s=sectors[Math.round(angle/(Math.PI/4))%8];
-    // Props occupy the edge beside a wall, leaving the corridor center open.
-    if(!c.walls[3]&&!c.walls[1])continue;
-    const side=c.walls[3]?-1:1,xx=x+side*5.6;
-    if(s.number===1||s.number===5){const p=cylinder(xx,1.2,z,.4,.4,12,s.number===1?concrete:rust,8);p.rotation.x=Math.PI/2;}
-    else if(s.number===2||s.number===6){block(xx,range(1,3),z,1.6,range(2,7),2.4,concrete,true);}
-    else if(s.number===3||s.number===8){block(xx,4,z,.6,8,2,steel);for(const yy of [2,4,6])block(xx-side*.6,yy,z,1.2,.2,2.5,rust);}
-    else if(s.number===4){const leaves=new THREE.Mesh(new THREE.PlaneGeometry(8,17),foliage);leaves.position.set(xx,8,z);leaves.rotation.y=-Math.PI/2;leaves.castShadow=true;scene.add(leaves);}
-    else{block(xx,2,z,.6,4,3,steel);block(xx-side*.4,2.8,z,1.2,.3,3,rust);}
-    if((row+col)%4===0)sign(String(s.number).padStart(2,'0'),xx-side*.2,4,z+1.6,3.2,side===-1?Math.PI/2:-Math.PI/2);
-  }
-  // Periodic gate-like landmarks make approach corridors readable from the ground.
-  for(const s of sectors){for(let n=0;n<3;n++){const dx=s.x===0?0:Math.sign(s.x)*n*16,dz=s.z===0?0:Math.sign(s.z)*n*16;const post=block(s.x-dx-6,1.7,s.z-dz+28,.3,3.4,.3,steel);if(n===0)sign(`Setor ${String(s.number).padStart(2,'0')}`,post.position.x+2.5,2.6,post.position.z,5);}}
+  const sectorArchitecture=buildSectorArchitecture(scene,kit);
+  for(const [id,action]of sectorArchitecture.actions)actions.set(id,action);
+  Object.assign(constructionCounts,sectorArchitecture.counts);
 
   return {
-    ramps,upperFloors,actions,constructionCounts,
+    ramps,upperFloors,actions,constructionCounts,sectorArchitecture,
     get liftHeight(){return lift.position.y;},
     get liftTarget(){return liftAction.target;},
-    update(time,dt){lift.position.y=THREE.MathUtils.lerp(lift.position.y,liftAction.target,1-Math.exp(-dt*3));},
-    interact(id){if(id==='box'){liftAction.target=liftAction.target>0?0:2.4;return liftAction.target>0?'A Caixa está subindo com os suprimentos.':'A Caixa está descendo.';}return actions.get(id)?.message;},
+    update(time,dt){sectorArchitecture.update(time,dt);lift.position.y=THREE.MathUtils.lerp(lift.position.y,liftAction.target,1-Math.exp(-dt*3));},
+    interact(id){if(id==='box'){liftAction.target=liftAction.target>0?0:2.4;return liftAction.target>0?'A Caixa está subindo com os suprimentos.':'A Caixa está descendo.';}return sectorArchitecture.interact(id)||actions.get(id)?.message;},
   };
 }

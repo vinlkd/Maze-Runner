@@ -10,7 +10,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import './style.css';
 import { WORLD, POND, settlement, sectors, locations, trails, distanceToTrail, onBuildingSite } from './locations.js';
 import { buildArchitecture } from './architecture.js';
-import { setupExploration } from './exploration.js';
+import { setupExploration } from './region-exploration.js';
+import { generateMaze } from './maze-layout.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('world');
@@ -21,7 +22,7 @@ const range = (a, b) => a + random() * (b - a);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#a5b6ad');
 scene.fog = new THREE.FogExp2('#b9c3b0', .0017);
-const camera = new THREE.PerspectiveCamera(57, innerWidth / innerHeight, .15, 2600);
+const camera = new THREE.PerspectiveCamera(57, innerWidth / innerHeight, .15, 5500);
 camera.position.set(100, 52, 106);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
@@ -37,7 +38,7 @@ orbit.target.set(-18, 3, -18);
 orbit.enableDamping = true;
 orbit.dampingFactor = .055;
 orbit.minDistance = 6;
-orbit.maxDistance = 950;
+orbit.maxDistance = 2600;
 orbit.maxPolarAngle = Math.PI * .49;
 orbit.update();
 
@@ -45,7 +46,7 @@ const sun = new THREE.DirectionalLight('#fff0cf', 3.8);
 sun.position.set(-200, 310, 140);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -180, right: 180, top: 180, bottom: -180, near: 1, far: 1100 });
+Object.assign(sun.shadow.camera, { left: -180, right: 180, top: 180, bottom: -180, near: 1, far: 2300 });
 sun.shadow.bias = -.00025;
 sun.shadow.normalBias = .09;
 sun.shadow.radius = 3;
@@ -54,7 +55,7 @@ const sunOffset=sun.position.clone(),shadowFocus=new THREE.Vector3();
 function focusShadows(x,z,half=180){shadowFocus.set(x,0,z);sun.target.position.copy(shadowFocus);sun.position.copy(sunOffset).add(shadowFocus);Object.assign(sun.shadow.camera,{left:-half,right:half,top:half,bottom:-half});sun.shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;}
 scene.add(new THREE.HemisphereLight('#d9e4e8', '#4d5834', 2.0));
 const sky = new Sky();
-sky.scale.setScalar(2100);
+sky.scale.setScalar(4800);
 sky.material.uniforms.turbidity.value = 5;
 sky.material.uniforms.rayleigh.value = 1.6;
 sky.material.uniforms.mieCoefficient.value = .003;
@@ -64,7 +65,7 @@ scene.add(sky);
 // Supply the PBR materials with sky reflections, including the shaded metalwork.
 const environmentScene=new THREE.Scene();environmentScene.add(sky.clone());
 const environmentGenerator=new THREE.PMREMGenerator(renderer);
-scene.environment=environmentGenerator.fromScene(environmentScene,.04,.1,2400).texture;
+scene.environment=environmentGenerator.fromScene(environmentScene,.04,.1,6000).texture;
 scene.environmentIntensity=.04;
 environmentGenerator.dispose();
 
@@ -108,32 +109,18 @@ const darkConcrete = new THREE.MeshStandardMaterial({ map: concreteMap, bumpMap:
 const groundMap = texture(1024, (ctx,s) => {
   ctx.fillStyle='#51563a';ctx.fillRect(0,0,s,s);
   for(let i=0;i<85000;i++){const x=random()*s,y=random()*s;ctx.strokeStyle=['#6d7046','#313e2a','#8c8250','#555f38'][i%4];ctx.globalAlpha=range(.15,.6);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+range(-4,4),y+range(1,8));ctx.stroke();}ctx.globalAlpha=1;
-}, 120);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000,2000),new THREE.MeshStandardMaterial({map:groundMap,bumpMap:groundMap,bumpScale:.16,roughness:1}));
+}, 300);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(5000,5000),new THREE.MeshStandardMaterial({map:groundMap,bumpMap:groundMap,bumpScale:.16,roughness:1}));
 ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 
 // A 624 m maze surrounds a 240 m Glade and eight distinct outer courtyards.
 const {size:N,cell:CELL,mid:MID,clearMin:CLEAR_MIN,clearMax:CLEAR_MAX,clearingHalf:GLADE_HALF}=WORLD;
 const HALF=N*CELL/2, GLADE_SCALE=GLADE_HALF/56;
-const cells=Array.from({length:N*N},()=>({walls:[true,true,true,true],visited:false}));
+const mazePlan=generateMaze();
+const {cells}=mazePlan;
 const index=(x,z)=>z*N+x;
-const directions=[[0,-1],[1,0],[0,1],[-1,0]];
-function openWall(x,z,d){cells[index(x,z)].walls[d]=false;const [dx,dz]=directions[d];if(x+dx>=0&&x+dx<N&&z+dz>=0&&z+dz<N)cells[index(x+dx,z+dz)].walls[(d+2)%4]=false;}
-function closeWall(x,z,d){cells[index(x,z)].walls[d]=true;const [dx,dz]=directions[d];if(x+dx>=0&&x+dx<N&&z+dz>=0&&z+dz<N)cells[index(x+dx,z+dz)].walls[(d+2)%4]=true;}
-const stack=[[MID,MID]];cells[index(MID,MID)].visited=true;
-while(stack.length){const [x,z]=stack.at(-1);const options=directions.map(([dx,dz],d)=>({x:x+dx,z:z+dz,d})).filter(p=>p.x>=0&&p.x<N&&p.z>=0&&p.z<N&&!cells[index(p.x,p.z)].visited);if(!options.length){stack.pop();continue;}const p=options[Math.floor(random()*options.length)];openWall(x,z,p.d);cells[index(p.x,p.z)].visited=true;stack.push([p.x,p.z]);}
-for(let z=CLEAR_MIN;z<=CLEAR_MAX;z++)for(let x=CLEAR_MIN;x<=CLEAR_MAX;x++){if(x<CLEAR_MAX)openWall(x,z,1);if(z<CLEAR_MAX)openWall(x,z,2);if(z===CLEAR_MIN)closeWall(x,z,0);if(z===CLEAR_MAX)closeWall(x,z,2);if(x===CLEAR_MIN)closeWall(x,z,3);if(x===CLEAR_MAX)closeWall(x,z,1);}
-openWall(MID,CLEAR_MIN,0);openWall(MID,CLEAR_MAX,2);openWall(CLEAR_MIN,MID,3);openWall(CLEAR_MAX,MID,1);
-for(let z=0;z<CLEAR_MIN;z++)openWall(MID,z,0);
-// Clear a 3x3 court for each district. Preserve the perimeter's maze entrances.
-for(const s of sectors){const cx=MID+s.x/CELL,cz=MID+s.z/CELL;for(let z=cz-1;z<=cz+1;z++)for(let x=cx-1;x<=cx+1;x++){if(x<cx+1)openWall(x,z,1);if(z<cz+1)openWall(x,z,2);}s.cellX=cx;s.cellZ=cz;}
-// Closing the Glade perimeter can split DFS branches. Reconnect those branches
-// outside the perimeter so every passage can be reached through the four gates.
-function reachableCells(){const seen=new Set([index(MID,MID)]),queue=[[MID,MID]];for(let i=0;i<queue.length;i++){const [x,z]=queue[i];directions.forEach(([dx,dz],d)=>{const nx=x+dx,nz=z+dz;if(nx<0||nx>=N||nz<0||nz>=N||cells[index(x,z)].walls[d]||seen.has(index(nx,nz)))return;seen.add(index(nx,nz));queue.push([nx,nz]);});}return seen;}
-const inGlade=(x,z)=>x>=CLEAR_MIN&&x<=CLEAR_MAX&&z>=CLEAR_MIN&&z<=CLEAR_MAX;
-for(let attempt=0;attempt<N*N;attempt++){const seen=reachableCells();if(seen.size===N*N)break;let joined=false;for(let z=0;z<N&&!joined;z++)for(let x=0;x<N&&!joined;x++){if(!seen.has(index(x,z)))continue;for(let d=0;d<4;d++){const [dx,dz]=directions[d],nx=x+dx,nz=z+dz;if(nx<0||nx>=N||nz<0||nz>=N||seen.has(index(nx,nz))||inGlade(x,z)!==inGlade(nx,nz))continue;openWall(x,z,d);joined=true;break;}}if(!joined)break;}
-const colliders=[],wallData=[],trimData=[],pillarData=[],ivyData=[];
-function addCollider(x,z,w,d){colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});}
+const colliders=[],colliderGrid=new Map(),worldChunks=[],wallData=[],trimData=[],pillarData=[],ivyData=[];
+function addCollider(x,z,w,d){const c={minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2};colliders.push(c);for(let gx=Math.floor((c.minX-.75)/32);gx<=Math.floor((c.maxX+.75)/32);gx++)for(let gz=Math.floor((c.minZ-.75)/32);gz<=Math.floor((c.maxZ+.75)/32);gz++){const key=gx+':'+gz;if(!colliderGrid.has(key))colliderGrid.set(key,[]);colliderGrid.get(key).push(c);}}
 function wall(x,z,horizontal){
  const h=60+range(-1,2);const w=horizontal?CELL+2.2:2.2,d=horizontal?2.2:CELL+2.2;
  const angle=(Math.atan2(x,-z)+Math.PI*2)%(Math.PI*2),district=sectors[Math.round(angle/(Math.PI/4))%8];
@@ -148,10 +135,12 @@ function wall(x,z,horizontal){
 for(let z=0;z<N;z++)for(let x=0;x<N;x++){const cx=(x-MID)*CELL,cz=(z-MID)*CELL;const c=cells[index(x,z)];if(c.walls[0])wall(cx,cz-8,true);if(c.walls[3])wall(cx-8,cz,false);if(x===N-1&&c.walls[1])wall(cx+8,cz,false);if(z===N-1&&c.walls[2])wall(cx,cz+8,true);}
 const dummy=new THREE.Object3D();
 function instances(geo,mat,data,cast=true,receive=true){const mesh=new THREE.InstancedMesh(geo,mat,data.length);data.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx||0,p.ry||0,p.rz||0);dummy.scale.set(p.sx??1,p.sy??1,p.sz??1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(p.color)mesh.setColorAt(i,new THREE.Color(p.color));});mesh.castShadow=cast;mesh.receiveShadow=receive;scene.add(mesh);return mesh;}
+function spatialInstances(geo,mat,data){const bins=new Map();for(const p of data){const x=Math.floor(p.x/128),z=Math.floor(p.z/128),key=x+':'+z;if(!bins.has(key))bins.set(key,{x:x*128+64,z:z*128+64,data:[]});bins.get(key).data.push(p);}for(const b of bins.values()){const mesh=instances(geo,mat,b.data);mesh.computeBoundingSphere();worldChunks.push({mesh,x:b.x,z:b.z});}}
+function updateWorldVisibility(){const aerial=camera.position.y>220;for(const c of worldChunks)c.mesh.visible=aerial||Math.hypot(camera.position.x-c.x,camera.position.z-c.z)<720;}
 const box=new THREE.BoxGeometry(1,1,1);
-instances(box,concrete,wallData);
-instances(box,darkConcrete,trimData);
-instances(box,darkConcrete,pillarData);
+spatialInstances(box,concrete,wallData);
+spatialInstances(box,darkConcrete,trimData);
+spatialInstances(box,darkConcrete,pillarData);
 function meshBox(x,y,z,w,h,d,mat=concrete){const m=new THREE.Mesh(box,mat);m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=m.receiveShadow=true;scene.add(m);return m;}
 // The four monumental entrances are open and traversable.
 for(let side=0;side<4;side++){
@@ -234,7 +223,7 @@ const moteMap=texture(32,(ctx,s)=>{const g=ctx.createRadialGradient(16,16,0,16,1
 const motes=new THREE.Points(moteGeo,new THREE.PointsMaterial({color:'#f3edcd',size:.16,map:moteMap,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}));scene.add(motes);
 const birds=[];const birdGeo=new THREE.BufferGeometry();birdGeo.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,0,0,.15,.2,0,0,-.3,0,0,-.3,0,.15,.2,1,0,0],3));birdGeo.computeVertexNormals();for(let i=0;i<12;i++){const b=new THREE.Mesh(birdGeo,new THREE.MeshBasicMaterial({color:'#263831',side:THREE.DoubleSide}));scene.add(b);birds.push(b);}
 
-const architecture=buildArchitecture(scene,{box,timber,bark,concrete,darkConcrete,roofMat,rockMat,foliage,texture,range,random,addCollider,cells});
+const architecture=buildArchitecture(scene,{box,timber,bark,concrete,darkConcrete,roofMat,rockMat,foliage,ivyMaterial,texture,range,random,addCollider,cells,mazePlan,chunkRegistry:worldChunks,camera});
 
 // Batch static architecture by material; static shadow maps are refreshed only on edits.
 scene.updateMatrixWorld(true);
@@ -251,14 +240,14 @@ let mode='cinema',effects=true,elapsed=0,last=performance.now(),frame=0,won=fals
 let yaw=0,pitch=0,locked=false,walkingTime=0;
 const keys=new Set(),player=new THREE.Vector3(0,1.8,27),velocity=new THREE.Vector3();
 const minimap=$('minimap'),mapCtx=minimap.getContext('2d');
-const exploration=setupExploration({camera,player,orbit,architecture,cells,keys,renderer,getMode:()=>mode,isWon:()=>won,toast,toggleMap,focusShadows});
+const exploration=setupExploration({camera,player,orbit,architecture,cells,keys,renderer,getMode:()=>mode,isWon:()=>won,toast,toggleMap,focusShadows,mazePlan});
 function drawMap(){exploration.drawMap();}
 window.addEventListener('glade:heading',e=>{yaw=e.detail.yaw;pitch=e.detail.pitch;});
 
 let toastTimer;
 function toast(message){$('toast').textContent=message;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),4500);}
 async function lockPointer(){if(mobile)return;try{await canvas.requestPointerLock();}catch{toast('Clique no cenário para capturar o mouse.');}}
-function setView(next){exploration.resetTour();if(document.pointerLockElement)document.exitPointerLock();mode=next;focusShadows(mode==='walk'?player.x:0,mode==='walk'?player.z:0,mode==='aerial'?360:mode==='walk'?100:180);keys.clear();velocity.set(0,0,0);document.body.classList.toggle('walking',mode==='walk');document.body.classList.toggle('aerial',mode==='aerial');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===mode));orbit.enabled=mode!=='walk';$('crosshair').hidden=mode!=='walk';$('mobile-controls').hidden=!(mobile&&mode==='walk');if(mode==='walk'){camera.position.copy(player);yaw=0;pitch=0;camera.rotation.set(0,0,0,'YXZ');$('control-hint').textContent='W A S D para mover · Shift para correr · Esc para liberar o mouse';lockPointer();toast(mobile?'Use o controle para caminhar e arraste à direita para olhar.':'Encontre o portão ao norte. Clique no cenário para olhar ao redor.');}else if(mode==='aerial'){camera.position.set(290,530,370);orbit.target.set(0,0,0);orbit.maxPolarAngle=Math.PI*.48;orbit.update();$('control-hint').textContent='Arraste para girar · Scroll para aproximar';}else{camera.position.set(100,52,106);orbit.target.set(-18,3,-18);orbit.update();$('control-hint').textContent='Arraste para olhar ao redor · Scroll para aproximar';}}
+function setView(next){exploration.resetTour();if(document.pointerLockElement)document.exitPointerLock();mode=next;focusShadows(mode==='walk'?player.x:0,mode==='walk'?player.z:0,mode==='aerial'?860:mode==='walk'?100:180);keys.clear();velocity.set(0,0,0);document.body.classList.toggle('walking',mode==='walk');document.body.classList.toggle('aerial',mode==='aerial');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===mode));orbit.enabled=mode!=='walk';$('crosshair').hidden=mode!=='walk';$('mobile-controls').hidden=!(mobile&&mode==='walk');if(mode==='walk'){camera.position.copy(player);yaw=0;pitch=0;camera.rotation.set(0,0,0,'YXZ');$('control-hint').textContent='W A S D para mover · Shift para correr · Esc para liberar o mouse';lockPointer();toast(mobile?'Use o controle para caminhar e arraste à direita para olhar.':'Encontre o portão ao norte. Clique no cenário para olhar ao redor.');}else if(mode==='aerial'){camera.position.set(820,1360,980);orbit.target.set(0,0,0);orbit.maxPolarAngle=Math.PI*.48;orbit.update();$('control-hint').textContent='Arraste para girar · Scroll para aproximar';}else{camera.position.set(100,52,106);orbit.target.set(-18,3,-18);orbit.update();$('control-hint').textContent='Arraste para olhar ao redor · Scroll para aproximar';}}
 $('explore').addEventListener('click',()=>setView('walk'));
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
 canvas.addEventListener('click',()=>{if(mode==='walk'&&!locked)lockPointer();});
@@ -267,7 +256,7 @@ document.addEventListener('mousemove',e=>{if(mode==='walk'&&locked){yaw-=e.movem
 window.addEventListener('blur',()=>keys.clear());
 window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||$('help').open)return;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(!e.repeat&&e.code==='KeyM')toggleMap();if(!e.repeat&&e.code==='KeyE')exploration.interact();if(!e.repeat&&e.code==='KeyV')setView(['cinema','walk','aerial'][(['cinema','walk','aerial'].indexOf(mode)+1)%3]);});
 window.addEventListener('keyup',e=>keys.delete(e.code));
-function collides(x,z){const r=.55;return colliders.some(c=>x+r>c.minX&&x-r<c.maxX&&z+r>c.minZ&&z-r<c.maxZ)||((x-POND.x)/POND.rx)**2+((z-POND.z)/POND.rz)**2<1;}
+function collides(x,z){const r=.55;return (colliderGrid.get(Math.floor(x/32)+':'+Math.floor(z/32))||[]).some(c=>x+r>c.minX&&x-r<c.maxX&&z+r>c.minZ&&z-r<c.maxZ)||((x-POND.x)/POND.rx)**2+((z-POND.z)/POND.rz)**2<1;}
 let joyX=0,joyY=0,touchLook=null;
 const joystick=$('joystick'),knob=$('joystick-knob');
 joystick.addEventListener('pointerdown',e=>{joystick.setPointerCapture(e.pointerId);moveJoystick(e);});
@@ -297,8 +286,8 @@ let audioContext,ambientGain,soundOn=false;
 async function toggleAudio(){try{if(!audioContext){audioContext=new AudioContext();ambientGain=audioContext.createGain();ambientGain.gain.value=0;ambientGain.connect(audioContext.destination);const buffer=audioContext.createBuffer(1,audioContext.sampleRate*4,audioContext.sampleRate);const data=buffer.getChannelData(0);let lastSample=0;for(let i=0;i<data.length;i++){lastSample=(lastSample+Math.random()*.04-.02)/1.02;data[i]=lastSample*3;}const source=audioContext.createBufferSource();source.buffer=buffer;source.loop=true;const filter=audioContext.createBiquadFilter();filter.type='lowpass';filter.frequency.value=700;source.connect(filter).connect(ambientGain);source.start();}await audioContext.resume();soundOn=!soundOn;ambientGain.gain.setTargetAtTime(soundOn?.24:0,audioContext.currentTime,.5);$('sound').classList.toggle('on',soundOn);$('sound').setAttribute('aria-label',soundOn?'Desativar som ambiente':'Ativar som ambiente');$('sound').innerHTML=soundOn?'<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Zm4 3c3 2 3 6 0 8m3-11c5 4 5 10 0 14"/></svg>':'<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6"/></svg>';}catch{toast('O áudio não está disponível neste navegador.');}}
 $('sound').addEventListener('click',toggleAudio);
 
-function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;elapsed+=dt;frame++;architecture.update(elapsed,dt);windUniform.value=elapsed;waterUniform.value=elapsed;grade.uniforms.time.value=elapsed;if(mode==='walk'){movePlayer(dt);if(Math.hypot(player.x-shadowFocus.x,player.z-shadowFocus.z)>24)focusShadows(player.x,player.z,100);}else orbit.update();motes.position.x=Math.sin(elapsed*.08)*2;motes.position.y=Math.sin(elapsed*.15)*.4;flames.forEach((f,i)=>{f.scale.set(.9+Math.sin(elapsed*5+i)*.2,.7+Math.sin(elapsed*8+i*1.9)*.35,1);f.rotation.y=elapsed*.4+i;});fireLight.intensity=12+Math.sin(elapsed*8)*2;birds.forEach((b,i)=>{const a=elapsed*.045+i*.53;b.position.set(Math.cos(a)*(60+i*3),65+Math.sin(a*3+i)*4,Math.sin(a)*60-30);b.rotation.set(Math.sin(elapsed*3+i)*.15,-a,Math.sin(elapsed*5+i)*.18);});if(frame%8===0){drawMap();const d=new THREE.Vector3();camera.getWorldDirection(d);const a=(THREE.MathUtils.radToDeg(Math.atan2(d.x,-d.z))+360)%360;$('heading').textContent=['N','NE','L','SE','S','SO','O','NO'][Math.round(a/45)%8];exploration.updateLocation();}if(effects)composer.render();else renderer.render(scene,camera);}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;elapsed+=dt;frame++;architecture.update(elapsed,dt);updateWorldVisibility();if(scene.fog){const density=camera.position.y>220?.0003:.0017;scene.fog.density=THREE.MathUtils.lerp(scene.fog.density,density,.1);}windUniform.value=elapsed;waterUniform.value=elapsed;grade.uniforms.time.value=elapsed;if(mode==='walk'){movePlayer(dt);if(Math.hypot(player.x-shadowFocus.x,player.z-shadowFocus.z)>24)focusShadows(player.x,player.z,100);}else orbit.update();motes.position.x=Math.sin(elapsed*.08)*2;motes.position.y=Math.sin(elapsed*.15)*.4;flames.forEach((f,i)=>{f.scale.set(.9+Math.sin(elapsed*5+i)*.2,.7+Math.sin(elapsed*8+i*1.9)*.35,1);f.rotation.y=elapsed*.4+i;});fireLight.intensity=12+Math.sin(elapsed*8)*2;birds.forEach((b,i)=>{const a=elapsed*.045+i*.53;b.position.set(Math.cos(a)*(60+i*3),65+Math.sin(a*3+i)*4,Math.sin(a)*60-30);b.rotation.set(Math.sin(elapsed*3+i)*.15,-a,Math.sin(elapsed*5+i)*.18);});if(frame%8===0){drawMap();const d=new THREE.Vector3();camera.getWorldDirection(d);const a=(THREE.MathUtils.radToDeg(Math.atan2(d.x,-d.z))+360)%360;$('heading').textContent=['N','NE','L','SE','S','SO','O','NO'][Math.round(a/45)%8];exploration.updateLocation();}if(effects)composer.render();else renderer.render(scene,camera);}
 resize();drawMap();requestAnimationFrame(animate);
 requestAnimationFrame(()=>{setTimeout(()=>{$('loading').style.opacity='0';setTimeout(()=>$('loading').remove(),750);},350);});
 // Read-only diagnostics for checking rendering and maze connectivity.
-window.__glade={get status(){return{mode,position:player.toArray(),walls:wallData.length,grass:grass.count,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,quality:$('quality').value,clearingSide:GLADE_HALF*2,buildings:architecture.constructionCounts,liftHeight:architecture.liftHeight,liftTarget:architecture.liftTarget,discovered:[...exploration.discovered]};},locations,maze:{cells,size:N,mid:MID,cellSize:CELL,clearingHalf:GLADE_HALF},navigation:{collides,floorHeight:exploration.floorHeight}};
+window.__glade={get status(){return{mode,position:player.toArray(),walls:wallData.length,grass:grass.count,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,quality:$('quality').value,worldSide:N*CELL,clearingSide:GLADE_HALF*2,sectorPieces:architecture.sectorArchitecture.pieces,sectorBatches:architecture.sectorArchitecture.batches,buildings:architecture.constructionCounts,liftHeight:architecture.liftHeight,liftTarget:architecture.liftTarget,discovered:[...exploration.discovered]};},locations,maze:{cells,size:N,mid:MID,cellSize:CELL,clearingHalf:GLADE_HALF,routes:mazePlan.routes},navigation:{collides,floorHeight:exploration.floorHeight}};

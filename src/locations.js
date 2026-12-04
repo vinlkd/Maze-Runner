@@ -1,4 +1,4 @@
-export const WORLD = Object.freeze({ size: 39, cell: 16, mid: 19, clearMin: 12, clearMax: 26, clearingHalf: 120 });
+export const WORLD = Object.freeze({ size: 101, cell: 16, mid: 50, clearMin: 43, clearMax: 57, clearingHalf: 120 });
 export const POND = Object.freeze({ x: 83, z: -8, rx: 10, rz: 16 });
 
 // Settlement references: the film's handmade huts, Box, and secluded Map Room.
@@ -21,18 +21,36 @@ export const settlement = [
   { id: 'slammer', name: 'O Xadrez', kind: 'Pequeno cercado de contenção', x: 24, z: 70, w: 9, d: 9, entry: [24, 61], radius: 10 },
 ];
 
-export const sectors = [
-  { id: 'sector-1', number: 1, name: 'Aquedutos', kind: 'Arcos monumentais e canais de água', x: 0, z: -224, color: '#95c0bf', entry: [0, -206] },
-  { id: 'sector-2', number: 2, name: 'Ruínas', kind: 'Pilares partidos e passagens desmoronadas', x: 208, z: -208, color: '#c6ad82', entry: [208, -190] },
-  { id: 'sector-3', number: 3, name: 'Corredor de lâminas', kind: 'Aletas de concreto e mecanismos industriais', x: 224, z: 0, color: '#c39c84', entry: [224, 18] },
-  { id: 'sector-4', number: 4, name: 'Jardim esquecido', kind: 'Pátio tomado por árvores e trepadeiras', x: 208, z: 208, color: '#9fba7c', entry: [208, 226] },
-  { id: 'sector-5', number: 5, name: 'Cisternas', kind: 'Reservatórios, tubulações e passarelas', x: 0, z: 224, color: '#88aeb5', entry: [0, 242] },
-  { id: 'sector-6', number: 6, name: 'Pátio das colunas', kind: 'Monólitos e estruturas partidas', x: -208, z: 208, color: '#c6be9c', entry: [-208, 226] },
-  { id: 'sector-7', number: 7, name: 'Abismo dos Verdugos', kind: 'Fosso selado e portal mecânico', x: -224, z: 0, color: '#a8a5bd', entry: [-224, 18] },
-  { id: 'sector-8', number: 8, name: 'Núcleo mecânico', kind: 'Engrenagens, turbinas e portões de aço', x: -208, z: -208, color: '#b5b4a0', entry: [-208, -190] },
-].map(s => ({ ...s, number: s.number, w: 45, d: 45, radius: 38 }));
+const sectorDefinitions = [
+  ['Aquedutos','#95c0bf',[[0,-224],[-96,-336],[80,-448],[-96,-576],[48,-704],[144,-624]],['Porta das águas','Canal de distribuição','Grande aqueduto','Reservatórios elevados','Bacias de decantação','Casa das comportas']],
+  ['Ruínas','#c6ad82',[[176,-176],[288,-272],[400,-368],[512,-480],[640,-560],[688,-704]],['Nave desmoronada','Galeria dos arcos partidos','Obeliscos rachados','Salões soterrados','Anfiteatro abandonado','Pátio da última coluna']],
+  ['Corredor de lâminas','#c39c84',[[224,0],[336,-96],[448,64],[576,-96],[704,48],[640,160]],['Porta industrial','Avenida das aletas','Galeria dos trilhos','Câmara das portas móveis','Oficina de manutenção','Passagem das grandes lâminas']],
+  ['Jardim esquecido','#9fba7c',[[176,176],[272,320],[384,448],[528,512],[624,688],[736,640]],['Claustro verde','Poços cobertos','Estufa em ruínas','Praça das árvores','Galeria das raízes','Torre tomada por trepadeiras']],
+  ['Cisternas','#88aeb5',[[0,224],[-96,336],[64,448],[-96,576],[48,704],[160,640]],['Entrada dos dutos','Galeria dos reservatórios','Fazenda de tanques','Estação de bombeamento','Pontes dos canais','Central hidráulica']],
+  ['Pátio das colunas','#c6be9c',[[-176,176],[-288,272],[-400,368],[-512,480],[-640,560],[-688,704]],['Salão das quarenta colunas','Galeria quebrada','Pedreira abandonada','Estruturas sobrepostas','Praça dos blocos caídos','Agulha de concreto']],
+  ['Abismo dos Verdugos','#a8a5bd',[[-224,0],[-336,96],[-448,-64],[-576,96],[-704,-48],[-640,-160]],['Posto de acesso','Baias de manutenção','Trincheira gradeada','Ninho mecânico','Câmara de contenção','Terminal WCKD']],
+  ['Núcleo mecânico','#b5b4a0',[[-176,-176],[-272,-320],[-384,-448],[-528,-512],[-624,-688],[-736,-640]],['Galeria das turbinas','Banco de ventiladores','Casa das engrenagens','Espinha industrial','Câmara de energia','Observatório de controle']],
+];
 
-export const locations = [...settlement, ...sectors];
+export function sectorNumberAt(x,z){return Math.round(((Math.atan2(x,-z)+Math.PI*2)%(Math.PI*2))/(Math.PI/4))%8+1;}
+export const sectors=sectorDefinitions.map(([name,color,points,names],i)=>{
+  const number=i+1;
+  const sites=points.map(([x,z],variant)=>{
+    const w=[112,80,144,112,112,112][variant],d=[80,112,112,112,112,80][variant];
+    return {id:`sector-${number}-zone-${variant+1}`,sectorNumber:number,variant,name:names[variant],kind:`Setor ${String(number).padStart(2,'0')} · ${name}`,x,z,w,d,entry:[x,z+16],radius:Math.min(w,d)*.5,color};
+  });
+  const anchor=sites[2];
+  return {id:`sector-${number}`,number,name,color,sites,x:anchor.x,z:anchor.z,entry:sites[0].entry,w:0,d:0,radius:0,isSector:true,kind:'Região extensa · 6 zonas conectadas',bounds:{minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity},area:0};
+});
+// Regions cover the whole outer maze, rather than just their destination markers.
+for(let row=0;row<WORLD.size;row++)for(let col=0;col<WORLD.size;col++){
+  if(col>=WORLD.clearMin&&col<=WORLD.clearMax&&row>=WORLD.clearMin&&row<=WORLD.clearMax)continue;
+  const x=(col-WORLD.mid)*WORLD.cell,z=(row-WORLD.mid)*WORLD.cell,s=sectors[sectorNumberAt(x,z)-1],b=s.bounds;
+  b.minX=Math.min(b.minX,x-WORLD.cell/2);b.maxX=Math.max(b.maxX,x+WORLD.cell/2);b.minZ=Math.min(b.minZ,z-WORLD.cell/2);b.maxZ=Math.max(b.maxZ,z+WORLD.cell/2);s.area+=WORLD.cell**2;
+}
+for(const s of sectors){s.w=s.bounds.maxX-s.bounds.minX;s.d=s.bounds.maxZ-s.bounds.minZ;s.kind=`${(s.area/1e6).toFixed(2).replace('.',',')} km² · 6 zonas e ramificações`;}
+export const sectorSites=sectors.flatMap(s=>s.sites);
+export const locations = [...settlement, ...sectors, ...sectorSites];
 export const trails = [
   [[0, -120], [0, -20], [16, -12], [16, 16], [0, 28], [0, 120]],
   [[-120, 0], [-20, 0], [-16, -14], [15, -14], [28, 0], [120, 0]],
