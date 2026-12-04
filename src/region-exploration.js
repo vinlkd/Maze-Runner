@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 export function setupExploration({camera,player,orbit,architecture,cells,keys,renderer,getMode,isWon,toast,toggleMap,focusShadows,mazePlan,setView}){
   const {size:N,cell:CELL,mid:MID,clearingHalf:GLADE_HALF}=WORLD,HALF=N*CELL/2;
   const minimap=$('minimap'),ctx=minimap.getContext('2d'),discovered=new Set(),markers=[],mapCache=new Map();
-  let interactionLocation=null,inspecting=false,mapMode='global',activeSector=1,tourActive=false,tourIndex=0,tourZone=-1;
+  let interactionLocation=null,inspecting=false,mapMode='global',activeSector=1,tourActive=false,tourIndex=0,tourZone=-1,teleportActive=false,teleportIndex=0;
   const numbered=loc=>(loc.number||loc.sectorNumber)?`Setor ${String(loc.number||loc.sectorNumber).padStart(2,'0')} · ${loc.name}`:loc.name;
   function view(){if(mapMode==='global')return {key:'global',minX:-HALF,minZ:-HALF,span:HALF*2};const s=sectors[activeSector-1],b=s.bounds,span=Math.max(s.w,s.d)+64;return {key:s.id,minX:(b.minX+b.maxX-span)/2,minZ:(b.minZ+b.maxZ-span)/2,span};}
   function background(v){
@@ -60,9 +60,11 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
   }
   function closeAtlas(){$('atlas').hidden=true;$('atlas-toggle').setAttribute('aria-expanded','false');}
   function stopSectorTour(){tourActive=false;$('sector-tour-panel').hidden=true;$('sector-tour-toggle').classList.remove('active');$('sector-tour-toggle').setAttribute('aria-pressed','false');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===getMode()));}
-  function resetTour(){stopSectorTour();inspecting=false;document.body.classList.remove('touring');closeAtlas();$('zone-name').textContent='A clareira';$('zone-description').textContent='Zona segura · Clareira de 240 m';}
-  function travelTo(loc,fromTour=false){
+  function stopSectorTeleport(){const wasActive=teleportActive;teleportActive=false;keys.clear();$('sector-teleport-panel').hidden=true;$('sector-teleport-toggle').classList.remove('active');$('sector-teleport-toggle').setAttribute('aria-pressed','false');document.body.classList.remove('teleporting');if(wasActive)document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===getMode()));if(wasActive&&getMode()==='walk')$('control-hint').textContent='WASD para mover · Shift para correr · Clique no cenário para olhar';}
+  function resetTour(){stopSectorTour();stopSectorTeleport();inspecting=false;document.body.classList.remove('touring');closeAtlas();$('zone-name').textContent='A clareira';$('zone-description').textContent='Zona segura · Clareira de 240 m';}
+  function travelTo(loc,fromTour=false,fromTeleport=false){
     if(!fromTour)stopSectorTour();
+    if(!fromTeleport)stopSectorTeleport();
     inspecting=false;if(document.pointerLockElement)document.exitPointerLock();keys.clear();closeAtlas();document.querySelector('.map-container').classList.remove('expanded');
     if(loc.number||loc.sectorNumber){activeSector=loc.number||loc.sectorNumber;mapMode='sector';}else mapMode='global';
     const target=loc.isSector?loc.sites[0]:loc;
@@ -83,8 +85,20 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
   function changeTourSector(delta){tourIndex=(tourIndex+delta+sectors.length)%sectors.length;tourZone=-1;showTourDestination();}
   function handleTourKey(e){e.preventDefault();if(e.repeat)return;if(e.code==='ArrowLeft')changeTourSector(-1);else if(e.code==='ArrowRight')changeTourSector(1);else if(e.code==='ArrowDown'){tourZone=tourZone===5?-1:tourZone+1;showTourDestination();}else if(e.code==='ArrowUp'){tourZone=tourZone===-1?5:tourZone-1;showTourDestination();}}
   $('sector-tour-toggle').addEventListener('click',()=>tourActive?setView('cinema'):startSectorTour());$('tour-exit').addEventListener('click',()=>setView('cinema'));$('tour-prev').addEventListener('click',()=>changeTourSector(-1));$('tour-next').addEventListener('click',()=>changeTourSector(1));
+  function teleportToCurrent(){
+    const s=sectors[teleportIndex];travelTo(s,false,true);
+    $('teleport-counter').textContent=String(teleportIndex+1).padStart(2,'0')+' / '+String(sectors.length).padStart(2,'0');$('teleport-title').textContent=s.name;
+    const last=teleportIndex===sectors.length-1;
+    $('teleport-description').textContent=last?'Você chegou ao último setor. Continue explorando ou recomece no 1.':`Na entrada do setor ${s.number}. Explore ou avance para o próximo.`;
+    $('teleport-prev').disabled=teleportIndex===0;$('teleport-next').disabled=last;$('teleport-next').textContent=last?'Último setor':'Próximo setor';
+    $('sector-teleport-panel').hidden=false;document.querySelectorAll('[data-view]').forEach(b=>b.classList.remove('active'));$('sector-teleport-toggle').classList.add('active');$('sector-teleport-toggle').setAttribute('aria-pressed','true');document.body.classList.add('teleporting');$('control-hint').textContent='← → Teleportar entre setores · WASD para explorar · Shift para correr';
+  }
+  function startSectorTeleport(){setView('walk',{capturePointer:false});teleportActive=true;teleportIndex=0;teleportToCurrent();}
+  function changeTeleportSector(delta){if(!teleportActive)return;const next=Math.max(0,Math.min(sectors.length-1,teleportIndex+delta));if(next===teleportIndex)return;teleportIndex=next;teleportToCurrent();}
+  function handleTeleportKey(e){e.preventDefault();if(e.repeat)return;changeTeleportSector(e.code==='ArrowRight'?1:-1);}
+  $('sector-teleport-toggle').addEventListener('click',()=>teleportActive?stopSectorTeleport():startSectorTeleport());$('teleport-exit').addEventListener('click',stopSectorTeleport);$('teleport-prev').addEventListener('click',()=>changeTeleportSector(-1));$('teleport-next').addEventListener('click',()=>changeTeleportSector(1));$('teleport-restart').addEventListener('click',()=>{teleportIndex=0;teleportToCurrent();});
   $('atlas-toggle').addEventListener('click',()=>{if(document.pointerLockElement)document.exitPointerLock();keys.clear();$('atlas').hidden=!$('atlas').hidden;$('atlas-toggle').setAttribute('aria-expanded',String(!$('atlas').hidden));});$('atlas-close').addEventListener('click',closeAtlas);$('interaction').addEventListener('click',interact);
   $('map-scope').addEventListener('click',()=>{mapMode=mapMode==='global'?'sector':'global';drawMap();});
   minimap.addEventListener('click',e=>{if(!document.querySelector('.map-container').classList.contains('expanded')){toggleMap();drawMap();return;}const rect=minimap.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*460,z=(e.clientY-rect.top)/rect.height*460,hit=markers.map(m=>({...m,d:Math.hypot(m.x-x,m.z-z)})).sort((a,b)=>a.d-b.d)[0];if(hit&&hit.d<18)travelTo(hit.loc);});
-  return {drawMap,updateLocation,interact,floorHeight,resetTour,discovered,handleTourKey,stopInspect(){inspecting=false;},get eyeOffset(){return inspecting?1.1:0;},get tourActive(){return tourActive;},get tourState(){return {active:tourActive,sector:tourIndex+1,zone:tourZone<0?'overview':tourZone+1};}};
+  return {drawMap,updateLocation,interact,floorHeight,resetTour,discovered,handleTourKey,handleTeleportKey,stopInspect(){inspecting=false;},get eyeOffset(){return inspecting?1.1:0;},get tourActive(){return tourActive;},get tourState(){return {active:tourActive,sector:tourIndex+1,zone:tourZone<0?'overview':tourZone+1};},get teleportActive(){return teleportActive;},get teleportState(){return {active:teleportActive,sector:teleportIndex+1,last:teleportIndex===sectors.length-1};}};
 }

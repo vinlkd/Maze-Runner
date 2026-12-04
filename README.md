@@ -20,6 +20,7 @@ Abra o endereço exibido no terminal. Para gerar a versão de produção, use `n
 - No celular, use o joystick para caminhar e arraste no cenário para olhar.
 - A saída está na borda norte do labirinto, depois do portão 01.
 - **Setores:** ativa a visita com o teclado. **← / →** alternam entre os oito setores; **↑ / ↓** percorrem a visão geral e as seis zonas de cada setor. As setas não movimentam o personagem durante a visita. O botão × sai desse modo.
+- **Teleportar:** inicia sempre na entrada do setor 1, em primeira pessoa. **Próximo setor / Anterior** ou **→ / ←** levam o personagem pela sequência até o setor 8, sem voltar automaticamente ao início. **Recomeçar no 1** reinicia a sequência. WASD permite explorar entre os teleportes; fechar o painel mantém o personagem no local.
 - **Locais e setores:** organiza a clareira e os oito setores em uma lista expansível com 71 destinos (15 locais da clareira, oito visões regionais e 48 zonas). Clicar posiciona a câmera ou leva o jogador à entrada. No mapa expandido, os pontos também podem ser clicados.
 - **Ver setor / Mapa geral:** alterna o mapa completo com o mapa da região atual. As zonas são numeradas de 1 a 6 em cada setor.
 - **E:** acionar o elevador da Caixa, subir/descer da torre de vigia ou examinar a maquete na Sala dos Mapas. No celular, toque no aviso de interação.
