@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WORLD, PLAYER_HEIGHT, settlement, sectors, locations, sectorNumberAt } from './locations.js';
+import { WORLD, PLAYER_SCENE_HEIGHT, settlement, sectors, locations, sectorNumberAt } from './locations.js';
 const $=id=>document.getElementById(id);
 
 export function setupExploration({camera,player,orbit,architecture,cells,keys,renderer,getMode,isWon,toast,toggleMap,focusShadows,mazePlan,setView}){
@@ -42,7 +42,7 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
     $('coordinates').textContent=Math.round(pos.x)+' / '+Math.round(pos.z);$('map-title').textContent=mapMode==='global'?'O labirinto':`Setor ${String(activeSector).padStart(2,'0')}`;$('map-scope').textContent=mapMode==='global'?'Ver setor':'Mapa geral';
   }
   function nearestLocation(x,z){let nearest=null,d=Infinity;for(const loc of locations){if(loc.isSector)continue;const distance=Math.hypot(loc.x-x,loc.z-z);if(distance<loc.radius&&distance<d){d=distance;nearest=loc;}}return nearest;}
-  function floorHeight(x,z,currentY){for(const ramp of architecture.ramps)if(x>=ramp.minX&&x<=ramp.maxX&&z>=ramp.minZ&&z<=ramp.maxZ)return THREE.MathUtils.clamp((z-ramp.fromZ)/(ramp.toZ-ramp.fromZ),0,1)*ramp.height;if(currentY>4)for(const floor of architecture.upperFloors)if(x>=floor.minX&&x<=floor.maxX&&z>=floor.minZ&&z<=floor.maxZ)return floor.height;return 0;}
+  function floorHeight(x,z,currentY){for(const ramp of architecture.ramps)if(x>=ramp.minX&&x<=ramp.maxX&&z>=ramp.minZ&&z<=ramp.maxZ)return THREE.MathUtils.clamp((z-ramp.fromZ)/(ramp.toZ-ramp.fromZ),0,1)*ramp.height;if(currentY-PLAYER_SCENE_HEIGHT>2)for(const floor of architecture.upperFloors)if(x>=floor.minX&&x<=floor.maxX&&z>=floor.minZ&&z<=floor.maxZ)return floor.height;return 0;}
   function updateLocation(){
     if(getMode()!=='walk'){$('interaction').hidden=true;return;}
     const safe=Math.abs(player.x)<GLADE_HALF&&Math.abs(player.z)<GLADE_HALF,near=nearestLocation(player.x,player.z),district=safe?null:sectors[sectorNumberAt(player.x,player.z)-1];
@@ -54,7 +54,7 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
   }
   function interact(){
     if(getMode()!=='walk'||!interactionLocation)return;const id=interactionLocation.id,a=architecture.actions.get(id);
-    if(a.destination){if(player.y>10)player.set(a.return[0],PLAYER_HEIGHT,a.return[1]);else player.set(...a.destination);camera.position.copy(player);renderer.shadowMap.needsUpdate=true;}
+    if(a.destination){if(player.y>10)player.set(a.return[0],PLAYER_SCENE_HEIGHT,a.return[1]);else player.set(...a.destination);camera.position.copy(player);renderer.shadowMap.needsUpdate=true;}
     else if(a.inspect){inspecting=!inspecting;player.set(...a.inspect);camera.position.copy(player);camera.position.y+=inspecting?1.1:0;const look=new THREE.Vector3(...a.lookAt).sub(camera.position),yaw=Math.atan2(-look.x,-look.z),pitch=Math.atan2(look.y,Math.hypot(look.x,look.z));camera.rotation.set(pitch,yaw,0,'YXZ');window.dispatchEvent(new CustomEvent('glade:heading',{detail:{yaw,pitch}}));if(inspecting)toast(a.message);}
     else{const message=architecture.interact(id);if(message)toast(message);}updateLocation();
   }
@@ -68,7 +68,7 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
     inspecting=false;if(document.pointerLockElement)document.exitPointerLock();keys.clear();closeAtlas();document.querySelector('.map-container').classList.remove('expanded');
     if(loc.number||loc.sectorNumber){activeSector=loc.number||loc.sectorNumber;mapMode='sector';}else mapMode='global';
     const target=loc.isSector?loc.sites[0]:loc;
-    if(getMode()==='walk'){player.set(target.entry[0],PLAYER_HEIGHT,target.entry[1]);const yaw=Math.atan2(player.x-target.x,player.z-target.z);camera.position.copy(player);camera.rotation.set(0,yaw,0,'YXZ');window.dispatchEvent(new CustomEvent('glade:heading',{detail:{yaw,pitch:0}}));}
+    if(getMode()==='walk'){player.set(target.entry[0],PLAYER_SCENE_HEIGHT,target.entry[1]);const yaw=Math.atan2(player.x-target.x,player.z-target.z);camera.position.copy(player);camera.rotation.set(0,yaw,0,'YXZ');window.dispatchEvent(new CustomEvent('glade:heading',{detail:{yaw,pitch:0}}));}
     else{
       if(loc.isSector){const b=loc.bounds,cx=(b.minX+b.maxX)/2,cz=(b.minZ+b.maxZ)/2;camera.position.set(cx+loc.w*.28,loc.d*.85,cz+loc.d*.4);orbit.target.set(cx,5,cz);}
       else if(loc.sectorNumber){camera.position.set(loc.x+loc.w*.23,Math.min(58,loc.d*.48),loc.z+loc.d*.28);orbit.target.set(loc.x,12,loc.z);}

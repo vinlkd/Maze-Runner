@@ -1,5 +1,9 @@
 export const WORLD = Object.freeze({ size: 101, cell: 16, mid: 50, clearMin: 43, clearMax: 57, clearingHalf: 120 });
 export const PLAYER_HEIGHT = 2;
+// Calibrate the avatar against the oversized procedural scenery, not just its label.
+export const PLAYER_SCENE_SCALE = 2;
+export const PLAYER_SCENE_HEIGHT = PLAYER_HEIGHT * PLAYER_SCENE_SCALE;
+export const PLAYER_RADIUS = .7;
 export const POND = Object.freeze({ x: 83, z: -8, rx: 10, rz: 16 });
 
 // Settlement references: the film's handmade huts, Box, and secluded Map Room.
