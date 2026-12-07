@@ -2,16 +2,12 @@ import * as THREE from 'three';
 import { WORLD, POND, sectors, sectorSites, PLAYER_SCENE_HEIGHT } from './locations.js';
 import { gateOpenness, intersectsPanel, setMazeEdge } from './maze-dynamics.js';
 
-const climates={
-  clear:{sun:3.8,fog:.0015,sky:'#c2cdbb',rain:0,wind:1,exposure:1.03},
-  heat:{sun:5.6,fog:.0022,sky:'#d4c49f',rain:0,wind:.4,exposure:1.2},
-  cloudy:{sun:.65,fog:.0028,sky:'#9aa6a5',rain:0,wind:1.5,exposure:.95},
-  drizzle:{sun:.45,fog:.004,sky:'#819393',rain:1400,wind:1.9,exposure:.94},
-  storm:{sun:.15,fog:.0065,sky:'#414f59',rain:11000,wind:4.5,exposure:.84},
-};
+import { CLIMATES, createWeatherTransition } from './weather-transition.js';
 
 export function createImmersion({scene,renderer,camera,sun,sky,concrete,darkConcrete,box,cells,random,range,worldChunks}) {
   const dynamicColliders=[],entrances=[],shutters=[],feeds=[],creatures=[];
+  const atmosphere=createWeatherTransition();
+  let weatherElapsed=0;
   const steel=new THREE.MeshStandardMaterial({color:'#313b3c',metalness:.75,roughness:.42});
   const black=new THREE.MeshStandardMaterial({color:'#0f181b',metalness:.35,roughness:.5});
   const skin=new THREE.MeshStandardMaterial({color:'#454739',roughness:.6,metalness:.07});
@@ -120,8 +116,8 @@ export function createImmersion({scene,renderer,camera,sun,sky,concrete,darkConc
   const rainMat=new THREE.LineBasicMaterial({color:'#b7d6df',transparent:true,opacity:.3,depthWrite:false});
   const rain=new THREE.LineSegments(rainGeo,rainMat);rain.frustumCulled=false;scene.add(rain);
   const cloudCanvas=document.createElement('canvas');cloudCanvas.width=cloudCanvas.height=128;const ctx=cloudCanvas.getContext('2d'),g=ctx.createRadialGradient(64,64,4,64,64,64);g.addColorStop(0,'#ffffffbb');g.addColorStop(.5,'#ffffff77');g.addColorStop(1,'#ffffff00');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
-  const cloudMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cloudCanvas),transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,color:'#a4adb0'});
-  const clouds=[];for(let i=0;i<32;i++){const m=mesh(new THREE.PlaneGeometry(1,1),cloudMat,range(-1600,1600),range(170,230),range(-1600,1600),range(300,650),range(200,430));m.rotation.x=-Math.PI/2;m.castShadow=false;clouds.push(m);}
+  const cloudMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cloudCanvas),transparent:true,opacity:.08,depthWrite:false,side:THREE.DoubleSide,color:'#c0c9ce',fog:false});
+  const clouds=[];for(let i=0;i<64;i++){const m=mesh(new THREE.PlaneGeometry(1,1),cloudMat,((i%8)-3.5)*330+range(-60,60),range(190,250),(Math.floor(i/8)-3.5)*330+range(-60,60),range(620,900),range(560,790));m.rotation.x=-Math.PI/2;m.castShadow=false;clouds.push(m);}
   const lightning=new THREE.Group();scene.add(lightning);const boltMat=new THREE.LineBasicMaterial({color:'#e9f3ff',transparent:true,opacity:0});
   for(let b=0;b<3;b++){const points=[];for(let j=0;j<14;j++)points.push(new THREE.Vector3(range(-10,10)+b*4,220-j*14,range(-9,9)));lightning.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),boltMat));}
   const lightningLight=new THREE.DirectionalLight('#c4deff',0);lightningLight.position.set(0,300,0);scene.add(lightningLight);
@@ -132,12 +128,12 @@ export function createImmersion({scene,renderer,camera,sun,sky,concrete,darkConc
   function obstructed(c,player,padding=2){return player.x+padding>c.minX&&player.x-padding<c.maxX&&player.z+padding>c.minZ&&player.z-padding<c.maxZ;}
   function notify(){window.dispatchEvent(new Event('glade:maze-change'));}
   function shiftMaze(){reconfigurations++;for(let i=0;i<shutters.length;i++)shutters[i].target=(i+reconfigurations)%3===0?0:1;}
-  function setWeather(value){if(!climates[value])return;weather=value;const select=document.getElementById('weather');if(select)select.value=value;}
+  function setWeather(value){if(!CLIMATES[value])return;weather=value;atmosphere.select(value);const select=document.getElementById('weather');if(select)select.value=value;}
   let isNight=false;
   function update(time,dt,mode,player,paused){
-    const activeDt=paused?0:dt;lastTime=time;if(dayCycle&&!paused)clock+=activeDt;
-    const c=climates[weather],inRoom=mode==='control';
-    if(autoWeather&&time>nextWeather){setWeather(Object.keys(climates)[Math.floor(random()*5)]);nextWeather=time+range(75,140);}
+    const activeDt=paused?0:dt;weatherElapsed+=activeDt;lastTime=weatherElapsed;if(dayCycle&&!paused)clock+=activeDt;
+    if(autoWeather&&weatherElapsed>nextWeather&&atmosphere.phase==='stable'){const choices=Object.keys(CLIMATES).filter(key=>key!==weather);setWeather(choices[Math.floor(random()*choices.length)]);nextWeather=weatherElapsed+range(160,260);}
+    const c=atmosphere.update(activeDt),inRoom=mode==='control';
     if(clock>nextShift){shiftMaze();nextShift=clock+90;}
     const openness=gateOpenness(clock,gateMode);
     for(const gate of entrances){
@@ -161,22 +157,22 @@ export function createImmersion({scene,renderer,camera,sun,sky,concrete,darkConc
     hemi.intensity=THREE.MathUtils.damp(hemi.intensity,inRoom?.2:1.5*(.2+.8*night),2,dt);roomFill.intensity=inRoom?1.1:0;
     renderer.toneMappingExposure=THREE.MathUtils.damp(renderer.toneMappingExposure,inRoom?1:c.exposure,2,dt);
     if(scene.fog){scene.fog.color.lerp(new THREE.Color(isNight?'#18232c':c.sky),dt);scene.fog.density=inRoom?0:scene.fog.density;}
-    sky.visible=!inRoom;sky.material.uniforms.turbidity.value=weather==='heat'?12:weather==='clear'?5:20;sky.material.uniforms.rayleigh.value=isNight?.01:weather==='clear'?1.6:.35;
+    sky.visible=!inRoom;sky.material.uniforms.turbidity.value=c.turbidity;sky.material.uniforms.rayleigh.value=isNight?.01:c.rayleigh;
     const sunAngle=dayCycle?Math.max(-.3,Math.sin(day*Math.PI*2)):.8;sky.material.uniforms.sunPosition.value.set(-200,sunAngle*380,200);
-    cloudMat.opacity=THREE.MathUtils.damp(cloudMat.opacity,weather==='clear'?.12:weather==='heat'?.04:.86,1,dt);cloudMat.color.set(weather==='storm'?'#39434d':'#a4adb0');
-    for(let i=0;i<clouds.length;i++){clouds[i].position.x+=dt*c.wind*1.5;if(clouds[i].position.x>1700)clouds[i].position.x=-1700;clouds[i].visible=!inRoom;}
-    rain.visible=c.rain>0&&!inRoom;rainGeo.setDrawRange(0,c.rain*2);rain.position.set(camera.position.x,Math.max(0,camera.position.y-20),camera.position.z);
-    if(rain.visible){for(let i=0;i<c.rain;i++){const n=i*6;rainPositions[n]-=dt*c.wind*3;rainPositions[n+1]-=dt*(weather==='storm'?48:18);if(rainPositions[n+1]<-8){rainPositions[n+1]=95;rainPositions[n]=range(-85,85);}if(rainPositions[n]<-85)rainPositions[n]=85;rainPositions[n+3]=rainPositions[n]-c.wind*.4;rainPositions[n+4]=rainPositions[n+1]+(weather==='storm'?3.7:1.1);rainPositions[n+5]=rainPositions[n+2]+.35;}rainGeo.attributes.position.needsUpdate=true;}
-    if(weather==='storm'&&!inRoom&&time>nextBolt){flash=1;nextBolt=time+range(9,22);const a=range(0,6.28);lightning.position.set(camera.position.x+Math.sin(a)*280,0,camera.position.z+Math.cos(a)*280);}
-    flash=Math.max(0,flash-dt*2.2);boltMat.opacity=flash;lightningLight.intensity=!inRoom&&weather==='storm'?flash*7:0;lightning.visible=weather==='storm'&&!inRoom;
+    cloudMat.opacity=c.cloud;cloudMat.color.set(c.cloudColor);
+    for(let i=0;i<clouds.length;i++){clouds[i].position.x+=dt*c.wind*1.5;if(clouds[i].position.x>1450)clouds[i].position.x=-1450;clouds[i].visible=!inRoom;}
+    const rainCount=Math.round(c.rain);rain.visible=rainCount>0&&!inRoom;rainGeo.setDrawRange(0,rainCount*2);rain.position.set(camera.position.x,Math.max(0,camera.position.y-20),camera.position.z);
+    if(rain.visible){for(let i=0;i<rainCount;i++){const n=i*6;rainPositions[n]-=dt*c.wind*3;rainPositions[n+1]-=dt*(18+30*c.storm);if(rainPositions[n+1]<-8){rainPositions[n+1]=95;rainPositions[n]=range(-85,85);}if(rainPositions[n]<-85)rainPositions[n]=85;rainPositions[n+3]=rainPositions[n]-c.wind*.4;rainPositions[n+4]=rainPositions[n+1]+(1.1+2.6*c.storm);rainPositions[n+5]=rainPositions[n+2]+.35;}rainGeo.attributes.position.needsUpdate=true;}
+    if(c.storm>.25&&rainCount>3000&&c.cloud>.85&&!inRoom&&weatherElapsed>nextBolt){flash=1;nextBolt=weatherElapsed+range(9,22);const a=range(0,6.28);lightning.position.set(camera.position.x+Math.sin(a)*280,0,camera.position.z+Math.cos(a)*280);}
+    flash=Math.max(0,flash-dt*2.2);boltMat.opacity=flash;lightningLight.intensity=!inRoom?flash*7:0;lightning.visible=flash>0&&!inRoom;
     const underwater=mode==='walk'&&camera.position.y<.08&&Math.hypot((player.x-POND.x)/POND.rx,(player.z-POND.z)/POND.rz)<1;
-    document.body.classList.toggle('underwater',underwater);document.body.classList.toggle('extreme-heat',weather==='heat'&&!inRoom);
+    document.body.classList.toggle('underwater',underwater);document.body.classList.toggle('extreme-heat',c.heat>.005&&!inRoom);document.body.style.setProperty('--heat-strength',c.heat.toFixed(3));
     if(underwater&&scene.fog){scene.fog.color.set('#24534c');scene.fog.density=.095;}
-    hazeUniform.value=time;heatUniform.value=weather==='heat'?1:0;
+    hazeUniform.value=time;heatUniform.value=c.heat;
     if(inRoom&&time>feedTime){
       feedTime=time+.12;const pending=feeds.filter(f=>!f.initialized),updates=pending.length?pending:[feeds[feedIndex++%feeds.length]];for(const feed of updates){if(!feed)continue;feed.initialized=true;const savedSun=sun.intensity,savedHemi=hemi.intensity;sun.intensity=c.sun*(isNight?.1:1);hemi.intensity=isNight?.3:1.5;const target=renderer.getRenderTarget(),savedFog=scene.fog,savedSky=sky.visible,savedRain=rain.visible;const visibility=worldChunks.map(chunk=>chunk.mesh.visible);for(const chunk of worldChunks)chunk.mesh.visible=true;room.visible=false;rain.visible=false;sky.visible=true;scene.fog=new THREE.FogExp2(isNight?'#18232c':c.sky,c.fog);renderer.setRenderTarget(feed.target);renderer.clear();renderer.render(scene,feed.camera);renderer.setRenderTarget(target);scene.fog=savedFog;room.visible=true;worldChunks.forEach((chunk,i)=>chunk.mesh.visible=visibility[i]);sky.visible=savedSky;rain.visible=savedRain;sun.intensity=savedSun;hemi.intensity=savedHemi;}
     }
     const status=document.getElementById('pause-status');if(status&&!status.closest('[hidden]'))status.textContent=`${isNight?'Noite':'Dia'} · ${reconfigurations} reconfigurações · ${feeds.length} câmeras nos setores`;
   }
-  return {update,setWeather,shiftMaze,returnPosition,rememberPosition(p){returnPosition.copy(p);},setAutoWeather(v){autoWeather=v;nextWeather=lastTime+75;},setDayCycle(v){dayCycle=v;},setGateMode(v){gateMode=v;},setTime(v){clock=v*360;nextShift=clock+90;},fogDensity(mode){return mode==='control'?0:camera.position.y>220?.0003:climates[weather].fog;},collides(x,z,feetY,radius,height){return dynamicColliders.some(c=>intersectsPanel(c,x,z,feetY,radius,height));},get status(){return {weather,gateMode,clock,night:isNight,entrances:entrances.map(g=>({openness:g.openness,closed:g.closed})),movingWalls:shutters.length,reconfigurations,cameras:feeds.length,grievers:creatures.length};}};
+  return {update,setWeather,shiftMaze,returnPosition,rememberPosition(p){returnPosition.copy(p);},setAutoWeather(v){autoWeather=v;nextWeather=lastTime+75;},setDayCycle(v){dayCycle=v;},setGateMode(v){gateMode=v;},setTime(v){clock=v*360;nextShift=clock+90;},fogDensity(mode){return mode==='control'?0:camera.position.y>220?.0002:atmosphere.state.fog;},collides(x,z,feetY,radius,height){return dynamicColliders.some(c=>intersectsPanel(c,x,z,feetY,radius,height));},get status(){return {weather,weatherPhase:atmosphere.phase,weatherRemaining:Math.round(atmosphere.remaining),weatherState:atmosphere.state,gateMode,clock,night:isNight,entrances:entrances.map(g=>({openness:g.openness,closed:g.closed})),movingWalls:shutters.length,reconfigurations,cameras:feeds.length,grievers:creatures.length};}};
 }

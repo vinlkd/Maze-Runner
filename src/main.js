@@ -20,10 +20,10 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('world');
 const mobile = matchMedia('(pointer: coarse)').matches;
 const qualityProfiles={
- auto:{pixelRatio:1,maxPixels:1400000,shadowSize:1024,distance:290,grass:.6,bloom:false},
- high:{pixelRatio:1.4,maxPixels:2600000,shadowSize:2048,distance:580,grass:1,bloom:true},
- ultra:{pixelRatio:2,maxPixels:5200000,shadowSize:4096,distance:760,grass:1,bloom:true},
- low:{pixelRatio:.8,maxPixels:800000,shadowSize:512,distance:230,grass:.35,bloom:false},
+ auto:{pixelRatio:1,maxPixels:1400000,shadowSize:1024,distance:1250,grass:.6,bloom:false},
+ high:{pixelRatio:1.4,maxPixels:2600000,shadowSize:2048,distance:1900,grass:1,bloom:true},
+ ultra:{pixelRatio:2,maxPixels:5200000,shadowSize:4096,distance:2800,grass:1,bloom:true},
+ low:{pixelRatio:.8,maxPixels:800000,shadowSize:512,distance:800,grass:.35,bloom:false},
 };
 let currentQuality='auto',autoScale=1,averageFrameMs=16.7,qualityCooldown=3,visibilityCooldown=0,mapCooldown=0,headBob=0;
 const renderStats={calls:0,triangles:0};
@@ -33,7 +33,7 @@ function random() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 42
 const range = (a, b) => a + random() * (b - a);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#a5b6ad');
-scene.fog = new THREE.FogExp2('#b9c3b0', .0017);
+scene.fog = new THREE.FogExp2('#b9c3b0', .00065);
 const camera = new THREE.PerspectiveCamera(57, innerWidth / innerHeight, .15, 5500);
 camera.position.set(100, 52, 106);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -65,7 +65,7 @@ sun.shadow.normalBias = .09;
 sun.shadow.radius = 3;
 scene.add(sun, sun.target);
 const sunOffset=sun.position.clone(),shadowFocus=new THREE.Vector3();
-function focusShadows(x,z,half=180){if(scene.fog)scene.fog.density=camera.position.y>220?.0003:.0017;shadowFocus.set(x,0,z);sun.target.position.copy(shadowFocus);sun.position.copy(sunOffset).add(shadowFocus);Object.assign(sun.shadow.camera,{left:-half,right:half,top:half,bottom:-half});sun.shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;}
+function focusShadows(x,z,half=180){if(scene.fog)scene.fog.density=camera.position.y>220?.0002:.00065;shadowFocus.set(x,0,z);sun.target.position.copy(shadowFocus);sun.position.copy(sunOffset).add(shadowFocus);Object.assign(sun.shadow.camera,{left:-half,right:half,top:half,bottom:-half});sun.shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;}
 scene.add(new THREE.HemisphereLight('#d9e4e8', '#4d5834', 2.0));
 const sky = new Sky();
 sky.scale.setScalar(4800);
@@ -153,9 +153,9 @@ function wall(x,z,horizontal){
 }
 for(let z=0;z<N;z++)for(let x=0;x<N;x++){const cx=(x-MID)*CELL,cz=(z-MID)*CELL;const c=cells[index(x,z)];if(c.walls[0])wall(cx,cz-8,true);if(c.walls[3])wall(cx-8,cz,false);if(x===N-1&&c.walls[1])wall(cx+8,cz,false);if(z===N-1&&c.walls[2])wall(cx,cz+8,true);}
 const dummy=new THREE.Object3D();
-function instances(geo,mat,data,cast=true,receive=true){const mesh=new THREE.InstancedMesh(geo,mat,data.length);data.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx||0,p.ry||0,p.rz||0);dummy.scale.set(p.sx??1,p.sy??1,p.sz??1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(p.color)mesh.setColorAt(i,new THREE.Color(p.color));});mesh.castShadow=cast;mesh.receiveShadow=receive;scene.add(mesh);return mesh;}
-function spatialInstances(geo,mat,data){const bins=new Map();for(const p of data){const x=Math.floor(p.x/128),z=Math.floor(p.z/128),key=x+':'+z;if(!bins.has(key))bins.set(key,{x:x*128+64,z:z*128+64,data:[]});bins.get(key).data.push(p);}for(const b of bins.values()){const mesh=instances(geo,mat,b.data);mesh.computeBoundingSphere();worldChunks.push({mesh,x:b.x,z:b.z});}}
-function updateWorldVisibility(){const aerial=camera.position.y>220,distance=qualityProfiles[currentQuality].distance,distanceSq=distance*distance;for(const c of worldChunks){const dx=camera.position.x-c.x,dz=camera.position.z-c.z;c.mesh.visible=aerial||dx*dx+dz*dz<distanceSq;}const far=aerial?5500:distance+150;if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}}
+function instances(geo,mat,data,cast=true,receive=true){const mesh=new THREE.InstancedMesh(geo,mat,data.length);data.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx||0,p.ry||0,p.rz||0);if(p.quaternion)dummy.quaternion.copy(p.quaternion);dummy.scale.set(p.sx??1,p.sy??1,p.sz??1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(p.color)mesh.setColorAt(i,new THREE.Color(p.color));});mesh.castShadow=cast;mesh.receiveShadow=receive;scene.add(mesh);return mesh;}
+function spatialInstances(geo,mat,data,foliageLOD=false){const bins=new Map();for(const p of data){const x=Math.floor(p.x/128),z=Math.floor(p.z/128),key=x+':'+z;if(!bins.has(key))bins.set(key,{x:x*128+64,z:z*128+64,data:[]});bins.get(key).data.push(p);}for(const b of bins.values()){if(foliageLOD)for(let i=b.data.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[b.data[i],b.data[j]]=[b.data[j],b.data[i]];}const mesh=instances(geo,mat,b.data);mesh.computeBoundingSphere();worldChunks.push({mesh,x:b.x,z:b.z,foliageLOD,fullCount:b.data.length});}}
+function updateWorldVisibility(){const aerial=camera.position.y>220,distance=qualityProfiles[currentQuality].distance,distanceSq=distance*distance;for(const c of worldChunks){const dx=camera.position.x-c.x,dz=camera.position.z-c.z;const d2=dx*dx+dz*dz;c.mesh.visible=aerial||d2<distanceSq;if(c.foliageLOD){const full=currentQuality==='ultra'||currentQuality==='high';const density=aerial?.3:d2<10000?1:d2<90000?(full?.75:.5):(full?.4:.22);c.mesh.count=Math.max(1,Math.floor(c.fullCount*density));}}const far=aerial?5500:distance+150;if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}}
 const box=new THREE.BoxGeometry(1,1,1);
 spatialInstances(box,concrete,wallData);
 spatialInstances(box,darkConcrete,trimData);
@@ -178,14 +178,14 @@ function createTrail(points,width=4.5){
 }
 trails.forEach(t=>createTrail(t));
 
-const windUniform={value:0};
+const windUniform={value:0},windStrength={value:1};
 const grassMaterial=new THREE.MeshStandardMaterial({color:'#e0e8c2',roughness:1,side:THREE.DoubleSide});
-grassMaterial.onBeforeCompile=(shader)=>{shader.uniforms.windTime=windUniform;shader.vertexShader='uniform float windTime; varying float bladeHeight;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nbladeHeight=uv.y;');shader.fragmentShader='varying float bladeHeight;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(.27,.34,.16),vec3(1.05,1.12,.72),sqrt(bladeHeight));');shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 grassWorld = instanceMatrix * vec4(position, 1.0);\ntransformed.x += sin(windTime * 1.7 + grassWorld.x * .25 + grassWorld.z * .19) * pow(uv.y, 2.0) * .17;');};
+grassMaterial.onBeforeCompile=(shader)=>{shader.uniforms.windTime=windUniform;shader.uniforms.windStrength=windStrength;shader.vertexShader='uniform float windTime; uniform float windStrength; varying float bladeHeight;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nbladeHeight=uv.y;');shader.fragmentShader='varying float bladeHeight;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(.27,.34,.16),vec3(1.05,1.12,.72),sqrt(bladeHeight));');shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 grassWorld = instanceMatrix * vec4(position, 1.0);\ntransformed.x += sin(windTime * 1.7 + grassWorld.x * .25 + grassWorld.z * .19) * pow(uv.y, 2.0) * .17 * windStrength;');};
 const grassGeo=new THREE.BufferGeometry();
 grassGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.045,0,0,.045,0,0,-.025,.45,0,.025,.45,0,.12,.95,0],3));
 grassGeo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,.5,1,.5,.5,1],2));grassGeo.setIndex([0,1,2,1,3,2,2,3,4]);grassGeo.computeVertexNormals();
 const grassData=[];
-for(let i=0;i<300000;i++){const x=range(-GLADE_HALF+2,GLADE_HALF-2),z=range(-GLADE_HALF+2,GLADE_HALF-2);if(pathWidth(x,z)<2.4+random()*.9||onBuildingSite(x,z)||((x-POND.x)/POND.rx)**2+((z-POND.z)/POND.rz)**2<1.15)continue;const h=range(.35,1.2);grassData.push({x,y:.01,z,ry:range(0,Math.PI*2),sx:range(.7,1.8),sy:h,sz:1,color:new THREE.Color().setHSL(range(.18,.25),range(.21,.43),range(.22,.41))});}
+for(let i=0;i<520000;i++){const x=range(-GLADE_HALF+2,GLADE_HALF-2),z=range(-GLADE_HALF+2,GLADE_HALF-2);if(pathWidth(x,z)<2.4+random()*.9||onBuildingSite(x,z)||((x-POND.x)/POND.rx)**2+((z-POND.z)/POND.rz)**2<1.15)continue;const h=range(.35,1.2);grassData.push({x,y:.01,z,ry:range(0,Math.PI*2),sx:range(.7,1.8),sy:h,sz:1,color:new THREE.Color().setHSL(range(.18,.25),range(.21,.43),range(.22,.41))});}
 const grass=instances(grassGeo,grassMaterial,grassData,false,true);
 grass.count=Math.floor(grassData.length*qualityProfiles[currentQuality].grass);
 
@@ -193,25 +193,29 @@ const barkMap=texture(256,(ctx,s)=>{ctx.fillStyle='#514d3b';ctx.fillRect(0,0,s,s
 const bark=new THREE.MeshStandardMaterial({map:barkMap,bumpMap:barkMap,bumpScale:.2,roughness:1});
 const leafMap=texture(128,(ctx,s)=>{ctx.translate(64,64);for(let i=0;i<24;i++){ctx.save();ctx.rotate(random()*Math.PI*2);const y=range(0,40),r=range(7,17);ctx.beginPath();ctx.ellipse(range(-20,20),y,r,r*.45,range(-1,1),0,Math.PI*2);ctx.fillStyle=['#7b8b48','#9da565','#526e38','#63803d'][i%4];ctx.fill();ctx.restore();}});
 const foliage=new THREE.MeshStandardMaterial({map:leafMap,alphaTest:.45,roughness:.9,side:THREE.DoubleSide,color:'#a7b475'});
-const leaves=[],branches=[];
-function branch(a,b,r1,r2){const vec=new THREE.Vector3().subVectors(b,a);const m=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,vec.length(),8),bark);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),vec.normalize());m.castShadow=m.receiveShadow=true;scene.add(m);}
+const leaves=[],branches=[],forestStats={trees:0};
+function branch(a,b,r1,r2){const vec=new THREE.Vector3().subVectors(b,a),mid=a.clone().add(b).multiplyScalar(.5);branches.push({x:mid.x,y:mid.y,z:mid.z,sx:r1,sy:vec.length(),sz:r1,quaternion:new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),vec.normalize())});}
 function tree(x,z,h){
- if(Math.hypot((x-POND.x)/POND.rx,(z-POND.z)/POND.rz)<1.18)return;
- const base=new THREE.Vector3(x,0,z);const top=new THREE.Vector3(x+range(-1,1),h*.72,z+range(-1,1));branch(base,top,h*.065,.25);addCollider(x,z,1.3,1.3);
- for(let j=0;j<7;j++){const angle=j*2.4;const end=new THREE.Vector3(x+Math.cos(angle)*h*.32,h*range(.68,1),z+Math.sin(angle)*h*.32);branch(new THREE.Vector3(x,h*.45,z),end,.24,.04);for(let k=0;k<43;k++){const r=range(0,h*.24),a=random()*Math.PI*2;const scale=range(1.4,3.3);leaves.push({x:end.x+Math.cos(a)*r,y:end.y+range(-h*.13,h*.12),z:end.z+Math.sin(a)*r,rx:range(-1.3,1.3),ry:random()*6.28,rz:range(-1,1),sx:scale,sy:scale,sz:1,color:new THREE.Color().setHSL(range(.19,.27),.27,range(.35,.65))});}}
+ if(onBuildingSite(x,z)||pathWidth(x,z)<3.5||Math.hypot((x-POND.x)/POND.rx,(z-POND.z)/POND.rz)<1.18)return;
+ forestStats.trees++;
+ const base=new THREE.Vector3(x,0,z);const top=new THREE.Vector3(x+range(-1,1),h*.72,z+range(-1,1));branch(base,top,h*.023,.25);addCollider(x,z,1.3,1.3);
+ for(let j=0;j<7;j++){const angle=j*2.4;const end=new THREE.Vector3(x+Math.cos(angle)*h*.32,h*range(.68,1),z+Math.sin(angle)*h*.32);branch(new THREE.Vector3(x,h*.45,z),end,.24,.04);for(let k=0;k<24;k++){const r=range(0,h*.24),a=random()*Math.PI*2;const scale=range(2.3,4.5);leaves.push({x:end.x+Math.cos(a)*r,y:end.y+range(-h*.13,h*.12),z:end.z+Math.sin(a)*r,rx:range(-1.3,1.3),ry:random()*6.28,rz:range(-1,1),sx:scale,sy:scale,sz:1,color:new THREE.Color().setHSL(range(.19,.27),.27,range(.35,.65))});}}
 }
 for(const [x,z,h] of [[39,-25,17],[45,-36,14],[32,31,20],[45,38,16],[-42,-35,16],[-44,33,19],[-30,44,14],[43,2,13],[-47,-5,13]])tree(x*GLADE_SCALE,z*GLADE_SCALE,h*1.25);
 for(const [x,z] of [[-100,99],[-89,106],[-66,108],[-104,81],[-69,82],[-92,90],[34,109],[65,109],[32,89],[66,97],[104,-25],[105,17]])tree(x,z,range(18,27));
-for(let i=0;i<185;i++){
- const x=range(-GLADE_HALF+12,GLADE_HALF-12),z=range(65,GLADE_HALF-12);
- if(onBuildingSite(x,z)||pathWidth(x,z)<4.5||((x-POND.x)/POND.rx)**2+((z-POND.z)/POND.rz)**2<1.35)continue;
- tree(x,z,range(19,34));
+// Close-spaced mature trees form a continuous forest around the settlement.
+const forestPositions=[];
+for(let z=72;z<GLADE_HALF-10;z+=6.6)for(let x=-GLADE_HALF+10;x<GLADE_HALF-10;x+=6.6)forestPositions.push([x+range(-1.7,1.7),z+range(-1.7,1.7)]);
+for(let z=-GLADE_HALF+12;z<72;z+=7)for(let x=-GLADE_HALF+12;x<-112;x+=7)forestPositions.push([x+range(-1.7,1.7),z+range(-1.7,1.7)]);
+for(const [x,z] of forestPositions){if(onBuildingSite(x,z)||pathWidth(x,z)<5.5||Math.hypot((x-POND.x)/POND.rx,(z-POND.z)/POND.rz)<1.25)continue;tree(x,z,range(23,39));}
+spatialInstances(new THREE.CylinderGeometry(.38,1,1,7),bark,branches);
+spatialInstances(new THREE.PlaneGeometry(1,1),foliage,leaves,true);
+const undergrowth=[];
+for(const [x,z] of forestPositions){
+ if(onBuildingSite(x,z)||pathWidth(x,z)<5||Math.hypot((x-POND.x)/POND.rx,(z-POND.z)/POND.rz)<1.25)continue;
+ for(let j=0;j<4;j++){const scale=range(1.1,2.7);undergrowth.push({x:x+range(-2,2),y:scale*.42,z:z+range(-2,2),ry:range(0,6.28),rx:range(-.4,.4),sx:scale,sy:scale,sz:1});}
 }
-for(let i=0;i<45;i++){
- const x=range(-GLADE_HALF+12,-108),z=range(-130,65);
- if(!onBuildingSite(x,z)&&pathWidth(x,z)>4)tree(x,z,range(20,31));
-}
-instances(new THREE.PlaneGeometry(1,1),foliage,leaves,true,true);
+spatialInstances(new THREE.PlaneGeometry(1,1),foliage,undergrowth,true);
 const bushData=[];for(let i=0;i<650;i++){const side=i%4,along=range(-GLADE_HALF+3,GLADE_HALF-3),edge=range(GLADE_HALF-9,GLADE_HALF-2);const x=side<2?along:(side===2?-edge:edge),z=side<2?(side===0?-edge:edge):along;if(pathWidth(x,z)<4)continue;const scale=range(1.2,3);bushData.push({x,y:range(.5,1.5),z,ry:range(0,6.28),rx:range(-.7,.7),sx:scale,sy:scale,sz:1});}instances(new THREE.PlaneGeometry(1,1),foliage,bushData,true);
 const rockMat=new THREE.MeshStandardMaterial({map:concreteMap,color:'#777d66',roughness:1});
 const rocks=[];for(let i=0;i<330;i++){const x=range(-GLADE_HALF+2,GLADE_HALF-2),z=range(-GLADE_HALF+2,GLADE_HALF-2);if(pathWidth(x,z)<2.7||onBuildingSite(x,z)||Math.hypot((x-POND.x)/POND.rx,(z-POND.z)/POND.rz)<1.08)continue;const r=range(.12,.8);rocks.push({x,y:r*.2,z,sx:r*1.3,sy:r*.7,sz:r,ry:random()*6,rx:random(),color:new THREE.Color().setHSL(.15,.1,range(.3,.55))});}instances(new THREE.DodecahedronGeometry(1,0),rockMat,rocks,true);
@@ -336,7 +340,7 @@ $('map-expand').addEventListener('click',toggleMap);
 $('settings-toggle').addEventListener('click',()=>{$('settings').hidden=!$('settings').hidden;});$('settings-close').addEventListener('click',()=>$('settings').hidden=true);
 $('fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{toast('Tela cheia indisponível neste navegador.');}});
 $('help-button').addEventListener('click',()=>{if(locked)document.exitPointerLock();keys.clear();$('help').showModal();});$('help-close').addEventListener('click',()=>$('help').close());
-$('fog').addEventListener('change',e=>scene.fog=e.target.checked?new THREE.FogExp2('#b9c3b0',.0017):null);
+$('fog').addEventListener('change',e=>scene.fog=e.target.checked?new THREE.FogExp2('#b9c3b0',.00065):null);
 $('shadows').addEventListener('change',e=>{renderer.shadowMap.enabled=e.target.checked;renderer.shadowMap.needsUpdate=true;scene.traverse(o=>{if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.needsUpdate=true);}});});
 $('effects').addEventListener('change',e=>effects=e.target.checked);
 function resize(){const w=innerWidth,h=innerHeight;renderer.setPixelRatio(renderPixelRatio());camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(w,h);}
@@ -365,7 +369,7 @@ function animate(now){
  architecture.update(elapsed,dt);
  immersion.update(elapsed,dt,mode,player,pauseMenu.isOpen);
  if(scene.fog){const density=immersion.fogDensity(mode);scene.fog.density=THREE.MathUtils.lerp(scene.fog.density,density,.1);}
- windUniform.value=elapsed;waterUniform.value=elapsed;grade.uniforms.time.value=elapsed;
+ windUniform.value=elapsed;windStrength.value=immersion.status.weatherState.wind;waterUniform.value=elapsed;grade.uniforms.time.value=elapsed;
  motes.position.x=Math.sin(elapsed*.08)*2;motes.position.y=Math.sin(elapsed*.15)*.4;
  flames.forEach((f,i)=>{f.scale.set(.9+Math.sin(elapsed*5+i)*.2,.7+Math.sin(elapsed*8+i*1.9)*.35,1);f.rotation.y=elapsed*.4+i;});fireLight.intensity=12+Math.sin(elapsed*8)*2;
  birds.forEach((b,i)=>{const a=elapsed*.045+i*.53;b.position.set(Math.cos(a)*(60+i*3),65+Math.sin(a*3+i)*4,Math.sin(a)*60-30);b.rotation.set(Math.sin(elapsed*3+i)*.15,-a,Math.sin(elapsed*5+i)*.18);});
@@ -375,4 +379,4 @@ function animate(now){
 function startScene(){resize();updateWorldVisibility();drawMap();last=performance.now();requestAnimationFrame(animate);requestAnimationFrame(()=>{setTimeout(()=>{const loading=$('loading');if(!loading)return;loading.style.opacity='0';setTimeout(()=>loading.remove(),750);},250);});}
 renderer.compileAsync(scene,camera).catch(()=>renderer.compile(scene,camera)).then(startScene);
 // Read-only diagnostics for checking rendering and maze connectivity.
-window.__glade={get status(){return{mode,position:player.toArray(),playerHeight:PLAYER_HEIGHT,playerSceneHeight:PLAYER_SCENE_HEIGHT,playerRadius:PLAYER_RADIUS,eyeHeight:camera.position.y-exploration.floorHeight(player.x,player.z,player.y),walls:wallData.length,grass:grass.count,drawCalls:renderStats.calls,triangles:renderStats.triangles,fps:Math.round(1000/averageFrameMs),pixelRatio:renderer.getPixelRatio(),visibleChunks:worldChunks.filter(c=>c.mesh.visible).length,grounded:motion.state.grounded,feetY:motion.state.feetY,verticalSpeed:motion.state.verticalSpeed,immersion:immersion.status,menuOpen:pauseMenu.isOpen,quality:$('quality').value,worldSide:N*CELL,clearingSide:GLADE_HALF*2,sectorTour:exploration.tourState,sectorTeleport:exploration.teleportState,sectorPieces:architecture.sectorArchitecture.pieces,sectorBatches:architecture.sectorArchitecture.batches,buildings:architecture.constructionCounts,liftHeight:architecture.liftHeight,liftTarget:architecture.liftTarget,discovered:[...exploration.discovered]};},sectorMarkings:architecture.sectorArchitecture.markings,locations,maze:{cells,size:N,mid:MID,cellSize:CELL,clearingHalf:GLADE_HALF,routes:mazePlan.routes},navigation:{collides,floorHeight:exploration.floorHeight}};
+window.__glade={get status(){return{mode,position:player.toArray(),playerHeight:PLAYER_HEIGHT,playerSceneHeight:PLAYER_SCENE_HEIGHT,playerRadius:PLAYER_RADIUS,eyeHeight:camera.position.y-exploration.floorHeight(player.x,player.z,player.y),walls:wallData.length,grass:grass.count,trees:forestStats.trees,renderDistance:qualityProfiles[currentQuality].distance,drawCalls:renderStats.calls,triangles:renderStats.triangles,fps:Math.round(1000/averageFrameMs),pixelRatio:renderer.getPixelRatio(),visibleChunks:worldChunks.filter(c=>c.mesh.visible).length,grounded:motion.state.grounded,feetY:motion.state.feetY,verticalSpeed:motion.state.verticalSpeed,immersion:immersion.status,menuOpen:pauseMenu.isOpen,quality:$('quality').value,worldSide:N*CELL,clearingSide:GLADE_HALF*2,sectorTour:exploration.tourState,sectorTeleport:exploration.teleportState,sectorPieces:architecture.sectorArchitecture.pieces,sectorBatches:architecture.sectorArchitecture.batches,buildings:architecture.constructionCounts,liftHeight:architecture.liftHeight,liftTarget:architecture.liftTarget,discovered:[...exploration.discovered]};},sectorMarkings:architecture.sectorArchitecture.markings,locations,maze:{cells,size:N,mid:MID,cellSize:CELL,clearingHalf:GLADE_HALF,routes:mazePlan.routes},navigation:{collides,floorHeight:exploration.floorHeight}};

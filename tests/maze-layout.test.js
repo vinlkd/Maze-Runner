@@ -6,7 +6,16 @@ import { generateMaze } from '../src/maze-layout.js';
 test('all eight regions cover the outer maze and contain six distinct destinations',()=>{
   assert.equal(sectors.length,8);assert.equal(sectorSites.length,48);
   assert.equal(sectors.reduce((sum,s)=>sum+s.area,0),(WORLD.size*WORLD.cell)**2-(WORLD.clearingHalf*2)**2);
-  for(const s of sectors){assert.ok(s.area>250000);assert.ok(s.w>=640&&s.d>=640);assert.equal(s.sites.length,6);for(const site of s.sites){assert.equal(sectorNumberAt(site.x,site.z),s.number);assert.ok(site.w>=80&&site.d>=80);}}
+  for(const s of sectors){assert.ok(s.area>200000);assert.ok(s.w>=560&&s.d>=560);assert.equal(s.sites.length,6);for(const site of s.sites){assert.equal(sectorNumberAt(site.x,site.z),s.number);assert.ok(site.w>=80&&site.d>=80);}}
+});
+
+test('expanded clearing matches its grid and keeps sector structures beyond the walls',()=>{
+  assert.equal((WORLD.clearMax-WORLD.clearMin+1)*WORLD.cell,WORLD.clearingHalf*2);
+  for(const site of sectorSites){
+    assert.ok(Math.abs(site.x)-site.w/2>=WORLD.clearingHalf||Math.abs(site.z)-site.d/2>=WORLD.clearingHalf,site.id);
+    assert.ok(Math.abs(site.x)+site.w/2<=WORLD.size*WORLD.cell/2,site.id);
+    assert.ok(Math.abs(site.z)+site.d/2<=WORLD.size*WORLD.cell/2,site.id);
+  }
 });
 
 for(const seed of [83731,17,99])test(`maze ${seed} preserves connectivity, reciprocal walls and exactly four Glade gates`,()=>{
