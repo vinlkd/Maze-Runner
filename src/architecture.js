@@ -20,10 +20,7 @@ export function buildArchitecture(scene, kit) {
   function block(x,y,z,w,h,d,mat=timber,collide=false){const m=new THREE.Mesh(box,mat);m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=m.receiveShadow=true;scene.add(m);if(collide)addCollider(x,z,w,d,y-h/2,y+h/2);return m;}
   function cylinder(x,y,z,r1,r2,h,mat=timber,sides=10){const m=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,h,sides),mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;scene.add(m);return m;}
   function beam(a,b,r=.13,mat=timber){const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),v=vb.clone().sub(va);const m=cylinder(0,0,0,r,r*.85,v.length(),mat,8);m.position.copy(va).add(vb).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());return m;}
-  function sign(text,x,y,z,w=5,rotation=0,bg='#4f5943'){
-    const map=texture(512,(ctx,s)=>{ctx.fillStyle=bg;ctx.fillRect(0,0,s,s);ctx.strokeStyle='#bfc2a080';ctx.lineWidth=5;ctx.strokeRect(13,160,486,190);ctx.fillStyle='#e1e0c4';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`600 ${text.length>21?28:text.length>14?37:48}px sans-serif`;ctx.fillText(text,256,256,460);});
-    const m=new THREE.Mesh(new THREE.PlaneGeometry(w,w*.38),new THREE.MeshStandardMaterial({map,roughness:1,side:THREE.DoubleSide}));m.position.set(x,y,z);m.rotation.y=rotation;scene.add(m);return m;
-  }
+  function sign(){ /* Locations are named only in the pause menu. */ }
   function roof(x,z,w,d,eave,rise,mat=thatch){
     ceilings.push({x,z,w,d,y:eave,rise});
     for(const side of [-1,1]){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([0,eave+rise,-d/2,side*w/2,eave,-d/2,0,eave+rise,d/2,side*w/2,eave,d/2],3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));g.setIndex(side===1?[0,2,1,1,2,3]:[0,1,2,1,3,2]);g.computeVertexNormals();const m=new THREE.Mesh(g,mat);m.position.set(x,0,z);m.castShadow=m.receiveShadow=true;scene.add(m);}
@@ -103,7 +100,7 @@ export function buildArchitecture(scene, kit) {
   for(const dx of [-6,-2,2,6])bed(medical.x+dx,medical.z-2);
   block(medical.x-6,1.6,medical.z-6,3,3.2,.8,whiteCloth,true);table(medical.x+4,medical.z+3,5,1.3);
   const medSign=sign('+',medical.x,4,medical.z+medical.d/2+.3,3,0,'#48604b');
-  medSign.material.color.set('#d5ded0');
+
 
   const workshop=shell('workshop',{open:true,h:5.5,mat:roofMat});
   table(workshop.x-3,workshop.z-4,12,2.4);table(workshop.x+6,workshop.z+2,5,2);

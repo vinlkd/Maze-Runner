@@ -12,11 +12,11 @@ export function generateMaze(seed=83731){
   function avenue(points,width=3,sector=0){const half=Math.floor(width/2);for(let p=1;p<points.length;p++){const [ax,az]=points[p-1],[bx,bz]=points[p],length=Math.hypot(bx-ax,bz-az),steps=Math.ceil(length/(CELL*.35));let previous=null;for(let i=0;i<=steps;i++){const t=i/steps,x=grid(ax+(bx-ax)*t),z=grid(az+(bz-az)*t);clearCells(x-half,z-half,x+half,z+half);if(previous&&width===1){let [px,pz]=previous;if(px!==x){edge(Math.min(px,x),pz,1);px=x;}if(pz!==z)edge(px,Math.min(pz,z),2);}previous=[x,z];}}routes.push({points,width:width*CELL,sector});}
   clearCells(MIN,MIN,MAX,MAX);
   // The inner service ring connects every district to the four Glade gates.
-  avenue([[-160,-160],[160,-160],[160,160],[-160,160],[-160,-160]],1);
-  for(const [x,z]of [[0,-1],[1,0],[0,1],[-1,0]])avenue([[x*128,z*128],[x*160,z*160]],1);
+  avenue([[-208,-208],[208,-208],[208,208],[-208,208],[-208,-208]],1);
+  for(const [x,z]of [[0,-1],[1,0],[0,1],[-1,0]])avenue([[x*176,z*176],[x*208,z*208]],1);
   for(const s of sectors){
     for(const site of s.sites){const halfX=(site.w/CELL-1)/2,halfZ=(site.d/CELL-1)/2,cx=grid(site.x),cz=grid(site.z);clearCells(Math.ceil(cx-halfX),Math.ceil(cz-halfZ),Math.floor(cx+halfX),Math.floor(cz+halfZ));}
-    const first=s.sites[0];const start=[Math.sign(first.x)*160,Math.sign(first.z)*160];
+    const first=s.sites[0];const start=[Math.sign(first.x)*208,Math.sign(first.z)*208];
     avenue([start,...s.sites.map(p=>[p.x,p.z])],3,s.number);
     // Two alternate routes make expeditions branch instead of following one line.
     avenue([[s.sites[0].x,s.sites[0].z],[s.sites[2].x,s.sites[0].z],[s.sites[2].x,s.sites[2].z]],1,s.number);
@@ -28,7 +28,7 @@ export function generateMaze(seed=83731){
   for(let i=MIN;i<=MAX;i++){edge(i,MIN,0,true);edge(i,MAX,2,true);edge(MIN,i,3,true);edge(MAX,i,1,true);}
   edge(MID,MIN,0);edge(MID,MAX,2);edge(MIN,MID,3);edge(MAX,MID,1);
   // A visible northern escape route reaches the external boundary.
-  avenue([[0,-128],[0,-800]],1);edge(MID,0,0);
+  avenue([[0,-176],[0,-800]],1);edge(MID,0,0);
   // Reconnect isolated DFS branches created by closing the central perimeter.
   const central=(x,z)=>x>=MIN&&x<=MAX&&z>=MIN&&z<=MAX;
   function flood(){const visited=new Uint8Array(N*N),q=[[MID,MID]];visited[index(MID,MID)]=1;for(let i=0;i<q.length;i++){const [x,z]=q[i];dirs.forEach(([dx,dz],d)=>{const nx=x+dx,nz=z+dz;if(nx>=0&&nx<N&&nz>=0&&nz<N&&!visited[index(nx,nz)]&&!cells[index(x,z)].walls[d]){visited[index(nx,nz)]=1;q.push([nx,nz]);}});}return {visited,count:q.length};}

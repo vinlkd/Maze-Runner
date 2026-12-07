@@ -1,14 +1,15 @@
-export const WORLD = Object.freeze({ size: 101, cell: 16, mid: 50, clearMin: 43, clearMax: 57, clearingHalf: 120 });
+export const WORLD = Object.freeze({ size: 101, cell: 16, mid: 50, clearMin: 40, clearMax: 60, clearingHalf: 168 });
 export const PLAYER_HEIGHT = 2;
 // Calibrate the avatar against the oversized procedural scenery, not just its label.
 export const PLAYER_SCENE_SCALE = 2;
 export const PLAYER_SCENE_HEIGHT = PLAYER_HEIGHT * PLAYER_SCENE_SCALE;
 export const PLAYER_RADIUS = .7;
-export const POND = Object.freeze({ x: 83, z: -8, rx: 10, rz: 16 });
+export const POND = Object.freeze({ x: 111, z: -18, rx: 30, rz: 43 });
 
 // Settlement references: the film's handmade huts, Box, and secluded Map Room.
 // The eight themed outer districts are an original interpretation for exploration.
 export const settlement = [
+  { id: 'lake', name: 'Lago', kind: 'Margens rasas, nata??o e mergulho', x: POND.x, z: POND.z, w: POND.rx*2, d: POND.rz*2, entry: [POND.x, POND.z+POND.rz+5], radius: POND.rz },
   { id: 'box', name: 'A Caixa', kind: 'Elevador de suprimentos', x: 0, z: 0, w: 13, d: 13, entry: [0, 12], radius: 16 },
   { id: 'homestead', name: 'Casa principal', kind: 'Conselho e alojamento de dois andares', x: -64, z: -57, w: 32, d: 24, entry: [-64, -39], radius: 24 },
   { id: 'kitchen', name: 'Cozinha do Frypan', kind: 'Fornos, bancadas e despensa', x: -35, z: -27, w: 22, d: 16, entry: [-35, -15], radius: 15 },
@@ -19,7 +20,7 @@ export const settlement = [
   { id: 'storage', name: 'Depósito', kind: 'Caixotes, tonéis e suprimentos', x: 78, z: -60, w: 22, d: 17, entry: [78, -47], radius: 16 },
   { id: 'garden', name: 'Hortas', kind: 'Canteiros, irrigação e estacas', x: 49, z: 36, w: 33, d: 28, entry: [49, 54], radius: 23 },
   { id: 'pens', name: 'Currais', kind: 'Cercados, animais e abrigo de madeira', x: 85, z: 76, w: 34, d: 27, entry: [85, 96], radius: 23 },
-  { id: 'maproom', name: 'Sala dos Mapas', kind: 'Maquete do labirinto escondida no bosque', x: 48, z: 91, w: 21, d: 17, entry: [48, 104], radius: 16 },
+  { id: 'maproom', name: 'Sala dos Mapas', kind: 'Maquete do labirinto escondida no bosque', x: 49, z: 119, w: 21, d: 17, entry: [49, 132], radius: 16 },
   { id: 'tower', name: 'Torre de vigia', kind: 'Andaimes, escadas e plataforma elevada', x: -99, z: -98, w: 11, d: 11, entry: [-99, -87], radius: 15 },
   { id: 'fire', name: 'Fogueira de reunião', kind: 'Roda de bancos e espaço de convivência', x: -16, z: 20, w: 12, d: 12, entry: [-6, 20], radius: 12 },
   { id: 'grove', name: 'Bosque dos Clareanos', kind: 'Trilhas, árvores e memorial', x: -79, z: 91, w: 33, d: 26, entry: [-58, 90], radius: 24 },
@@ -41,6 +42,7 @@ export function sectorNumberAt(x,z){return Math.round(((Math.atan2(x,-z)+Math.PI
 export const sectors=sectorDefinitions.map(([name,color,points,names],i)=>{
   const number=i+1;
   const sites=points.map(([x,z],variant)=>{
+    const offset=[64,48,32,16,0,0][variant];x+=Math.sign(x)*offset;z+=Math.sign(z)*offset;
     const w=[112,80,144,112,112,112][variant],d=[80,112,112,112,112,80][variant];
     return {id:`sector-${number}-zone-${variant+1}`,sectorNumber:number,variant,name:names[variant],kind:`Setor ${String(number).padStart(2,'0')} · ${name}`,x,z,w,d,entry:[x,z+16],radius:Math.min(w,d)*.5,color};
   });
@@ -57,11 +59,11 @@ for(const s of sectors){s.w=s.bounds.maxX-s.bounds.minX;s.d=s.bounds.maxZ-s.boun
 export const sectorSites=sectors.flatMap(s=>s.sites);
 export const locations = [...settlement, ...sectors, ...sectorSites];
 export const trails = [
-  [[0, -120], [0, -20], [16, -12], [16, 16], [0, 28], [0, 120]],
-  [[-120, 0], [-20, 0], [-16, -14], [15, -14], [28, 0], [120, 0]],
+  [[0, -168], [0, -20], [16, -12], [16, 16], [0, 28], [0, 168]],
+  [[-168, 0], [-20, 0], [-16, -14], [15, -14], [28, 0], [168, 0]],
   [[-105, -95], [-64, -39], [-35, -15], [-20, 0], [-49, 17], [-58, 43], [-34, 60], [-58, 90]],
   [[28, 0], [45, -43], [78, -47]],
-  [[0, 28], [49, 54], [24, 61], [48, 104], [85, 96]],
+  [[0, 28], [49, 54], [24, 61], [49, 132], [85, 96]],
 ];
 export function distanceToTrail(x, z) {
   let nearest = Infinity;
@@ -72,4 +74,4 @@ export function distanceToTrail(x, z) {
   }
   return nearest;
 }
-export function onBuildingSite(x,z){return settlement.some(s=>s.id!=='grove'&&Math.abs(x-s.x)<s.w/2+1.5&&Math.abs(z-s.z)<s.d/2+1.5);}
+export function onBuildingSite(x,z){return settlement.some(s=>s.id!=='grove'&&s.id!=='lake'&&Math.abs(x-s.x)<s.w/2+1.5&&Math.abs(z-s.z)<s.d/2+1.5);}

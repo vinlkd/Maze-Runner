@@ -18,3 +18,58 @@ body.touring .intro{display:none}
 @media(max-width:700px){.map-container{width:144px}.map-actions{gap:2px}.map-heading{font-size:8px}.map-heading #map-scope{font-size:8px;padding:4px}.map-heading #map-expand{font-size:14px}.map-container.expanded{width:min(550px,calc(100vw - 40px),calc(100svh - 230px))}}
 .map-container.expanded{width:min(550px,calc(100vw - 32px),calc(100svh - 230px))}
 @media(max-width:700px){#atlas-toggle{left:22px;top:155px;font-size:11px;padding:9px 11px}#atlas-toggle>span{font-size:9px}.atlas{left:20px;top:202px;width:calc(100vw - 40px);max-height:calc(100svh - 290px);padding:20px}body.walking #atlas-toggle{top:165px}body.walking .atlas{top:212px}.map-container.expanded{bottom:145px}body.walking .map-container.expanded{bottom:145px}#interaction{top:55%;font-size:12px;white-space:nowrap}}
+
+/* The world is the entire playing surface. All text belongs to Esc. */
+#app>.topbar,#app>.location,#app>.intro,#app>.bottom-bar,#atlas-toggle,#crosshair,#interaction{display:none!important}
+#loading>span{display:none}
+#app>.map-container,body.walking #app>.map-container,body.aerial #app>.map-container{position:absolute;top:22px;left:22px;right:auto;bottom:auto;width:270px;padding:8px;background:#15201bcc;border:1px solid #d3dfba3b;backdrop-filter:blur(8px);z-index:8}
+#app>.map-container .map-heading,#app>.map-container .map-caption{display:none}
+#app>.map-container.expanded{width:min(590px,calc(100vw - 44px),calc(100svh - 44px))}
+#app>.map-container.expanded::after{display:none}
+#minimap{display:block;width:100%;height:auto}
+#pause-menu{position:absolute;inset:0;z-index:35;overflow:auto;background:#071016b8;backdrop-filter:blur(13px);padding:36px;overscroll-behavior:contain}
+#pause-menu[hidden]{display:none}
+.pause-sheet{max-width:1200px;margin:0 auto;padding:28px 34px;background:#263139f5;border:1px solid #8eaaad50;box-shadow:0 30px 100px #0007;color:#e0e9e9}
+.pause-header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #b2c7ca38;padding-bottom:23px;gap:24px}
+#pause-menu h1{font:400 42px/1.1 'Barlow Condensed',sans-serif;letter-spacing:0;margin:0}
+#pause-menu h2{font-size:15px;font-weight:500;margin:23px 0 15px;color:#c3d7df}
+.pause-columns{display:grid;grid-template-columns:1fr .85fr 1.2fr;gap:34px}
+#pause-menu button,#pause-menu select{font-family:inherit;font-size:13px;line-height:1.45}
+#pause-menu button{background:#d4e0e113;border:1px solid #a2c0c238;color:#e1eded;padding:11px 14px;cursor:pointer;text-align:left}
+#pause-menu button:hover,#pause-menu button.active{background:#b6d2da30;border-color:#c0d9dd9c}
+#pause-menu button:focus-visible,#pause-menu input:focus-visible,#pause-menu select:focus-visible,canvas:focus-visible{outline:2px solid #c4e5f5;outline-offset:4px}
+#pause-menu label{display:block;font-size:12px;color:#c6d4d9;margin:16px 0}
+#pause-menu select{display:block;width:100%;padding:10px;margin-top:8px;color:#edf3f5;background:#172128;border:1px solid #9eb2ba55}
+#pause-menu .check-label{display:flex;justify-content:space-between;gap:12px}
+#pause-menu .view-controls{position:static;transform:none;display:flex;flex-direction:column;gap:6px;background:none;border:0;padding:0;width:100%;backdrop-filter:none}
+#pause-menu .view-controls button{display:flex;flex-direction:row;align-items:center;width:100%;gap:12px;padding:11px 14px;border-radius:0}
+#operator-mode,#shift-maze{width:100%;margin-top:6px}
+#pause-menu .settings,#pause-menu .atlas{position:static;display:block;width:auto;max-height:none;background:none;border:0;padding:0;box-shadow:none;backdrop-filter:none;transform:none}
+#pause-menu .settings[hidden],#pause-menu .atlas[hidden]{display:none}
+#pause-menu .panel-heading{display:none}
+#pause-menu .atlas h3{margin-top:5px;font-size:13px}
+#pause-menu .atlas h3:not(:first-child){margin-top:22px}
+#pause-menu .destination{border:0;border-bottom:1px solid #c3d3d51c;background:none;padding:9px 0}
+#pause-menu .destination small{font-size:10px;color:#a5bac1}
+#pause-menu .sector-group summary{font-size:12px;padding:12px 0}
+#pause-menu .top-actions{display:flex;gap:10px;margin:25px 0 12px}
+#pause-menu .top-actions .icon-button{width:42px;height:42px;padding:10px}
+#pause-menu .top-actions [hidden]{display:none}
+#pause-menu #help-button{font-size:12px}
+.pause-footer{border-top:1px solid #a2bec334;margin-top:28px;padding-top:20px;font-size:11px;line-height:1.9;color:#a8bdc4}
+#pause-menu #toast,#pause-menu #sector-tour-panel,#pause-menu #sector-teleport-panel,#pause-menu .location{position:static;transform:none;width:auto;margin:15px 0 0;max-width:none;padding:12px;background:#15212a;border:1px solid #a2bec334;opacity:1;backdrop-filter:none}
+#pause-menu #toast:empty{display:none}
+#pause-menu #toast{font-size:12px;text-align:left}
+#pause-menu .location{display:flex}
+#pause-status{margin-top:10px}
+#touch-pause{display:none;position:absolute;top:20px;right:20px;width:44px;height:44px;background:#17252b99;border:1px solid #cfdfdd44;z-index:12;color:#e2efec}
+#touch-pause svg{width:23px;stroke:currentColor;stroke-width:2;fill:none}
+body.paused #mobile-controls,body.paused #touch-pause{display:none!important}
+body.underwater .vignette{background:radial-gradient(ellipse at center,#245b5525,#0b303cbb);box-shadow:inset 0 0 100px #17494588;pointer-events:none}
+body.extreme-heat .vignette{background:radial-gradient(ellipse at center,transparent 30%,#ac742b44);pointer-events:none}
+#mobile-controls button{font-size:0;width:58px;height:58px}
+#mobile-jump::after{content:'?';font-size:25px}
+#mobile-run::after{content:'?';font-size:25px}
+@media(pointer:coarse){#touch-pause{display:block}}
+@media(max-width:900px){.pause-columns{grid-template-columns:1fr 1fr}#pause-places{grid-column:1/-1}#pause-menu{padding:18px}.pause-sheet{padding:22px}#app>.map-container,body.walking #app>.map-container,body.aerial #app>.map-container{width:210px}}
+@media(max-width:580px){.pause-columns{grid-template-columns:1fr;gap:8px}#pause-places{grid-column:auto}#pause-menu{padding:10px}.pause-sheet{padding:18px}.pause-header{gap:10px}#pause-menu h1{font-size:34px}#app>.map-container,body.walking #app>.map-container,body.aerial #app>.map-container{top:14px;left:14px;width:185px}#app>.map-container.expanded{width:min(calc(100vw - 28px),calc(100svh - 28px))}}

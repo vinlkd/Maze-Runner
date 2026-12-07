@@ -65,20 +65,14 @@ export function buildSectorArchitecture(scene,kit){
   function gear(x,y,z,r,sector){
     const parts=[];for(let i=0;i<20;i++){const a=i/20*Math.PI*2,obj=new THREE.Object3D();obj.position.set(Math.cos(a)*r,Math.sin(a)*r,0);obj.rotation.z=a;obj.scale.set(r*.23,r*.14,.8);obj.updateMatrix();parts.push(box.clone().applyMatrix4(obj.matrix));}const ring=ringGeo.clone();ring.scale(r*.85,r*.85,r*.85);parts.push(ring);for(let i=0;i<3;i++){const g=box.clone();g.scale(r*1.6,.35,.5);g.rotateZ(i*Math.PI/3);parts.push(g);}const geo=mergeGeometries(parts);parts.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geo,rust);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.userData.dynamic=true;scene.add(mesh);moving.push({mesh,x,z,spin:.1,sector});
   }
-  function griever(x,z){
-    // Mechanical creatures remain stationary environmental models.
-    const shellGeo=new THREE.SphereGeometry(1,12,8);emit(shellGeo,steel,x,3.7,z,3.5,2.5,6);
-    for(let i=0;i<7;i++)emit(ringGeo,rust,x,3.5,z-4.8+i*1.55,3.5,2.8,1);
-    for(const side of [-1,1])for(let i=0;i<4;i++){const zz=z-4+i*2.7,footX=x+side*10,footZ=zz+side*2;beam([x+side*2.6,3.8,zz],[x+side*6,6.5,zz+1],.32,steel);beam([x+side*6,6.5,zz+1],[footX,.25,footZ],.24,rust);pole(footX,.35,footZ,.45,.7,steel);}
-    for(const side of [-1,1])block(x+side*.9,4.1,z-6, .5,.45,.4,signal);addCollider(x,z,8,13);
-  }
+  function griever(){ /* Animated creatures are built by the immersion system. */ }
   // Build six full-scale environments per sector, each with a clear walking spine.
   for(const site of sectorSites){
     const s=sectors[site.sectorNumber-1],mat=mats[s.number-1],x=site.x,z=site.z,v=site.variant,w=site.w,d=site.d;
     const before=pieces;
     block(x,.04,z,w-2,.08,d-2,darkConcrete);
     for(const side of [-1,1]){block(x+side*(w/2-6),3,z+d/2-7,3,6,3,mat,true);block(x+side*(w/2-6),6.3,z+d/2-7,4,.7,4,mat);}
-    paintSectorNumber(site);
+    // Unmarked concrete: surveillance is hidden in the architecture.
     // Service drains, expansion joints and verge rails link architecture to scale.
     for(const side of [-1,1]){block(x+side*10,.09,z,.45,.18,d-6,steel);block(x+side*(w/2-3),.3,z,.55,.6,d-6,mat);}
     if(s.number===1){
