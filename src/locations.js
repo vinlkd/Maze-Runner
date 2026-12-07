@@ -1,77 +1,61 @@
-export const WORLD = Object.freeze({ size: 101, cell: 16, mid: 50, clearMin: 35, clearMax: 65, clearingHalf: 248 });
-export const PLAYER_HEIGHT = 2;
-// Calibrate the avatar against the oversized procedural scenery, not just its label.
-export const PLAYER_SCENE_SCALE = 2;
-export const PLAYER_SCENE_HEIGHT = PLAYER_HEIGHT * PLAYER_SCENE_SCALE;
-export const PLAYER_RADIUS = .7;
-export const POND = Object.freeze({ x: 111, z: -18, rx: 30, rz: 43 });
-
-// Settlement references: the film's handmade huts, Box, and secluded Map Room.
-// The eight themed outer districts are an original interpretation for exploration.
-export const settlement = [
-  { id: 'lake', name: 'Lago', kind: 'Margens rasas e mergulho', x: POND.x, z: POND.z, w: POND.rx*2, d: POND.rz*2, entry: [POND.x, POND.z+POND.rz+5], radius: POND.rz },
-  { id: 'box', name: 'A Caixa', kind: 'Elevador de suprimentos', x: 0, z: 0, w: 13, d: 13, entry: [0, 12], radius: 16 },
-  { id: 'homestead', name: 'Casa principal', kind: 'Conselho e alojamento de dois andares', x: -64, z: -57, w: 32, d: 24, entry: [-64, -39], radius: 24 },
-  { id: 'kitchen', name: 'Cozinha do Frypan', kind: 'Fornos, bancadas e despensa', x: -35, z: -27, w: 22, d: 16, entry: [-35, -15], radius: 15 },
-  { id: 'dining', name: 'Refeitório', kind: 'Mesas coletivas sob cobertura de palha', x: -49, z: 4, w: 27, d: 16, entry: [-49, 17], radius: 18 },
-  { id: 'dorms', name: 'Alojamentos', kind: 'Cabanas, camas e redes', x: -78, z: 43, w: 35, d: 24, entry: [-58, 43], radius: 25 },
-  { id: 'medical', name: 'Enfermaria', kind: 'Macas, armários e material de cuidado', x: -34, z: 48, w: 19, d: 15, entry: [-34, 60], radius: 15 },
-  { id: 'workshop', name: 'Oficina dos construtores', kind: 'Ferramentas, serraria e bancada', x: 45, z: -57, w: 23, d: 18, entry: [45, -43], radius: 17 },
-  { id: 'storage', name: 'Depósito', kind: 'Caixotes, tonéis e suprimentos', x: 78, z: -60, w: 22, d: 17, entry: [78, -47], radius: 16 },
-  { id: 'garden', name: 'Hortas', kind: 'Canteiros, irrigação e estacas', x: 49, z: 36, w: 33, d: 28, entry: [49, 54], radius: 23 },
-  { id: 'pens', name: 'Currais', kind: 'Cercados, animais e abrigo de madeira', x: 85, z: 76, w: 34, d: 27, entry: [85, 96], radius: 23 },
-  { id: 'maproom', name: 'Sala dos Mapas', kind: 'Maquete do labirinto escondida no bosque', x: 49, z: 119, w: 21, d: 17, entry: [49, 132], radius: 16 },
-  { id: 'tower', name: 'Torre de vigia', kind: 'Andaimes, escadas e plataforma elevada', x: -99, z: -98, w: 11, d: 11, entry: [-99, -87], radius: 15 },
-  { id: 'fire', name: 'Fogueira de reunião', kind: 'Roda de bancos e espaço de convivência', x: -16, z: 20, w: 12, d: 12, entry: [-6, 20], radius: 12 },
-  { id: 'grove', name: 'Bosque dos Clareanos', kind: 'Trilhas, árvores e memorial', x: -79, z: 91, w: 33, d: 26, entry: [-58, 90], radius: 24 },
-  { id: 'slammer', name: 'O Xadrez', kind: 'Pequeno cercado de contenção', x: 24, z: 70, w: 9, d: 9, entry: [24, 61], radius: 10 },
+export const WORLD=Object.freeze({size:161,cell:10,mid:80,clearMin:71,clearMax:89,clearingHalf:95,wallHeight:42,innerHalf:225,sectionBoundary:455});
+export const PLAYER_HEIGHT=2,PLAYER_SCENE_SCALE=2,PLAYER_SCENE_HEIGHT=4,PLAYER_RADIUS=.7;
+export const SECTION_SEQUENCE=Object.freeze([7,1,5,2,6,4,8,3]);
+export const POND=Object.freeze({x:72,z:-8,rx:18,rz:26});
+export const EXIT=Object.freeze({x:-730,z:0,rx:52,rz:45,platformRadius:25,portalX:-758,terminalX:-744,terminalZ:10,code:SECTION_SEQUENCE.join('')});
+export const BRIDGES=Object.freeze([{x:0,z:-380,axis:'z'},{x:380,z:0,axis:'x'},{x:0,z:380,axis:'z'},{x:-380,z:0,axis:'x'}]);
+const site=(id,name,x,z,w,d,entry,quadrant,kind=name)=>({id,name,x,z,w,d,entry,quadrant,kind,radius:Math.hypot(w,d)*.55});
+export const settlement=[
+ site('lake','Lago',72,-8,36,52,[72,23],'NE','Margens rasas e mergulho'),
+ site('box','A Caixa',0,0,13,13,[0,12],null,'Elevador central'),
+ site('homestead','Sede',-51,-54,32,24,[-51,-36],'NW','Conselho e alojamento principal'),
+ site('kitchen','Cozinha',-23,-31,22,16,[-23,-19],'NW'),
+ site('dining','Refeitório',-35,-10,27,16,[-35,3],'NW'),
+ site('dorms','Alojamentos',-70,-18,35,36,[-49,-18],'NW'),
+ site('medical','Enfermaria',-22,-69,19,15,[-22,-57],'NW'),
+ site('workshop','Oficina',-52,-83,23,18,[-52,-70],'NW'),
+ site('storage','Depósito',-20,-87,22,15,[-20,-75],'NW'),
+ site('garden','Plantação',39,-52,60,44,[39,-25],'NE','Canteiros e irrigação'),
+ site('pens','Currais',49,47,40,32,[49,68],'SE'),
+ site('barn','Celeiro e matadouro',57,80,36,18,[57,65],'SE','Celeiro, bancadas e armazenamento'),
+ site('maproom','Sala dos Mapas',-57,72,21,17,[-57,85],'SW','Maquete escondida no bosque'),
+ site('tower','Torre de vigia',-86,-86,11,11,[-86,-75],'NW'),
+ site('fire','Fogueira',17,22,12,12,[7,22],'SE'),
+ site('grove','Bosque e cemitério',-60,38,40,30,[-36,38],'SW','Floresta densa e memorial'),
+ site('slammer','O Xadrez',24,76,9,9,[24,67],'SE'),
 ];
-
-const sectorDefinitions = [
-  ['Aquedutos','#95c0bf',[[0,-224],[-96,-336],[80,-448],[-96,-576],[48,-704],[144,-624]],['Porta das águas','Canal de distribuição','Grande aqueduto','Reservatórios elevados','Bacias de decantação','Casa das comportas']],
-  ['Ruínas','#c6ad82',[[176,-176],[288,-272],[400,-368],[512,-480],[640,-560],[688,-704]],['Nave desmoronada','Galeria dos arcos partidos','Obeliscos rachados','Salões soterrados','Anfiteatro abandonado','Pátio da última coluna']],
-  ['Corredor de lâminas','#c39c84',[[224,0],[336,-96],[448,64],[576,-96],[704,48],[640,160]],['Porta industrial','Avenida das aletas','Galeria dos trilhos','Câmara das portas móveis','Oficina de manutenção','Passagem das grandes lâminas']],
-  ['Jardim esquecido','#9fba7c',[[176,176],[272,320],[384,448],[528,512],[624,688],[736,640]],['Claustro verde','Poços cobertos','Estufa em ruínas','Praça das árvores','Galeria das raízes','Torre tomada por trepadeiras']],
-  ['Cisternas','#88aeb5',[[0,224],[-96,336],[64,448],[-96,576],[48,704],[160,640]],['Entrada dos dutos','Galeria dos reservatórios','Fazenda de tanques','Estação de bombeamento','Pontes dos canais','Central hidráulica']],
-  ['Pátio das colunas','#c6be9c',[[-176,176],[-288,272],[-400,368],[-512,480],[-640,560],[-688,704]],['Salão das quarenta colunas','Galeria quebrada','Pedreira abandonada','Estruturas sobrepostas','Praça dos blocos caídos','Agulha de concreto']],
-  ['Abismo dos Verdugos','#a8a5bd',[[-224,0],[-336,96],[-448,-64],[-576,96],[-704,-48],[-640,-160]],['Posto de acesso','Baias de manutenção','Trincheira gradeada','Ninho mecânico','Câmara de contenção','Terminal WCKD']],
-  ['Núcleo mecânico','#b5b4a0',[[-176,-176],[-272,-320],[-384,-448],[-528,-512],[-624,-688],[-736,-640]],['Galeria das turbinas','Banco de ventiladores','Casa das engrenagens','Espinha industrial','Câmara de energia','Observatório de controle']],
-];
-
 export function sectorNumberAt(x,z){return Math.round(((Math.atan2(x,-z)+Math.PI*2)%(Math.PI*2))/(Math.PI/4))%8+1;}
-export const sectors=sectorDefinitions.map(([name,color,points,names],i)=>{
-  const number=i+1;
-  const sites=points.map(([x,z],variant)=>{
-    const offset=[160,96,48,16,0,0][variant],scale=1+offset/Math.max(Math.abs(x),Math.abs(z));x=Math.round(x*scale/WORLD.cell)*WORLD.cell;z=Math.round(z*scale/WORLD.cell)*WORLD.cell;
-    const w=[112,80,144,112,112,112][variant],d=[80,112,112,112,112,80][variant];
-    return {id:`sector-${number}-zone-${variant+1}`,sectorNumber:number,variant,name:names[variant],kind:`Setor ${String(number).padStart(2,'0')} · ${name}`,x,z,w,d,entry:[x,z+16],radius:Math.min(w,d)*.5,color};
-  });
-  const anchor=sites[2];
-  return {id:`sector-${number}`,number,name,color,sites,x:anchor.x,z:anchor.z,entry:sites[0].entry,w:0,d:0,radius:0,isSector:true,kind:'Região extensa · 6 zonas conectadas',bounds:{minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity},area:0};
+export function regionAt(x,z){const r=Math.max(Math.abs(x),Math.abs(z));return r<WORLD.clearingHalf?'glade':r<WORLD.innerHalf?'inner':r<WORLD.sectionBoundary?'middle':'outer';}
+export function wallThicknessAt(x,z){return regionAt(x,z)==='inner'?4:regionAt(x,z)==='middle'?2:1.2;}
+export function moduleAt(x,z){return regionAt(x,z)==='glade'?-1:regionAt(x,z)==='outer'?sectorNumberAt(x,z):0;}
+const gateSpecs=[[0,-450,0],[450,-450,1],[450,0,1],[450,450,1],[0,450,2],[-450,450,3],[-450,0,3],[-450,-450,3]];
+const palette=['#a3b0a0','#aaa99d','#a7a59d','#9fa997','#a1aaa7','#ada99e','#a5a5a2','#a2a6a1'];
+export const sectors=gateSpecs.map(([gx,gz,direction],i)=>{
+ const number=i+1,angle=i*Math.PI/4,sin=Math.sin(angle),cos=Math.cos(angle),normalizer=Math.max(Math.abs(sin),Math.abs(cos)),dx=sin/normalizer,dz=-cos/normalizer;
+ const [ex,ez]=[[0,-1],[1,0],[0,1],[-1,0]][direction];
+ const gate={number,x:gx+ex*5,z:gz+ez*5,inner:[gx,gz],outer:[gx+ex*10,gz+ez*10],direction,col:WORLD.mid+gx/10,row:WORLD.mid+gz/10,horizontal:direction%2===0};
+ const labels=number===7?['Portão da Seção 7','Ninho dos Verdugos','Aproximação do abismo','Corredor de lâminas','Câmara suspensa','Portal industrial']:['Portão da seção','Câmara de origem','Galeria de patrulha','Blocos de contenção','Pátio zenital','Borda do Penhasco'];
+ const depths=[510,570,630,680,730,760],lateral=number===7?[0,0,0,0,0,0]:[0,-20,20,-20,20,0];
+ const sites=depths.map((depth,variant)=>{
+  const x=Math.round((dx*depth+cos*lateral[variant])/10)*10,z=Math.round((dz*depth+sin*lateral[variant])/10)*10,w=variant===2?70:50,d=variant===1?70:50;
+  return {id:`sector-${number}-zone-${variant+1}`,sectorNumber:number,variant,name:labels[variant],kind:`Seção ${number} · concreto e contenção`,x,z,w,d,entry:variant===0?gate.inner.slice():number===7&&variant===5?[-748,0]:[x,z+15],radius:Math.min(w,d)/2,color:palette[i]};
+ });
+ return {id:`sector-${number}`,number,name:number===7?'Saída e Ninho dos Verdugos':`Patrulha e contenção ${number}`,color:palette[i],sites,gate,nest:sites[1],x:sites[2].x,z:sites[2].z,entry:gate.inner.slice(),isSector:true,radius:0,bounds:{minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity},area:0};
 });
-// Regions cover the whole outer maze, rather than just their destination markers.
 for(let row=0;row<WORLD.size;row++)for(let col=0;col<WORLD.size;col++){
-  if(col>=WORLD.clearMin&&col<=WORLD.clearMax&&row>=WORLD.clearMin&&row<=WORLD.clearMax)continue;
-  const x=(col-WORLD.mid)*WORLD.cell,z=(row-WORLD.mid)*WORLD.cell,s=sectors[sectorNumberAt(x,z)-1],b=s.bounds;
-  b.minX=Math.min(b.minX,x-WORLD.cell/2);b.maxX=Math.max(b.maxX,x+WORLD.cell/2);b.minZ=Math.min(b.minZ,z-WORLD.cell/2);b.maxZ=Math.max(b.maxZ,z+WORLD.cell/2);s.area+=WORLD.cell**2;
+ const x=(col-WORLD.mid)*10,z=(row-WORLD.mid)*10;if(moduleAt(x,z)<=0)continue;
+ const s=sectors[sectorNumberAt(x,z)-1],b=s.bounds;b.minX=Math.min(b.minX,x-5);b.maxX=Math.max(b.maxX,x+5);b.minZ=Math.min(b.minZ,z-5);b.maxZ=Math.max(b.maxZ,z+5);s.area+=100;
 }
-for(const s of sectors){s.w=s.bounds.maxX-s.bounds.minX;s.d=s.bounds.maxZ-s.bounds.minZ;s.kind=`${(s.area/1e6).toFixed(2).replace('.',',')} km² · 6 zonas e ramificações`;}
+for(const s of sectors){s.w=s.bounds.maxX-s.bounds.minX;s.d=s.bounds.maxZ-s.bounds.minZ;s.kind='Módulo externo · abertura no ciclo diário';}
 export const sectorSites=sectors.flatMap(s=>s.sites);
-export const locations = [...settlement, ...sectors, ...sectorSites];
-export const trails = [
-  [[0, -WORLD.clearingHalf], [0, -20], [16, -12], [16, 16], [0, 28], [0, WORLD.clearingHalf]],
-  [[-WORLD.clearingHalf, 0], [-20, 0], [-16, -14], [15, -14], [28, 0], [WORLD.clearingHalf, 0]],
-  [[-105, -95], [-64, -39], [-35, -15], [-20, 0], [-49, 17], [-58, 43], [-34, 60], [-58, 90]],
-  [[28, 0], [45, -43], [78, -47]],
-  [[0, 28], [49, 54], [24, 61], [49, 132], [85, 96]],
+export const locations=[...settlement,...sectors,...sectorSites];
+export const trails=[
+ [[0,-95],[0,-16],[13,-12],[13,16],[0,28],[0,95]],
+ [[-95,0],[-18,0],[-16,-13],[13,-13],[27,0],[95,0]],
+ [[-86,-75],[-52,-70],[-51,-36],[-23,-19],[-18,0],[-35,3],[-49,-18]],
+ [[-22,-57],[-23,-19]],[[0,-16],[39,-25],[74,-30]],
+ [[0,28],[24,67],[49,68],[57,65]],
+ [[-18,0],[-25,20],[-36,38],[-34,65],[-57,85]],
 ];
-export function distanceToTrail(x, z) {
-  let nearest = Infinity;
-  for (const trail of trails) for (let i=1;i<trail.length;i++) {
-    const [ax,az]=trail[i-1], [bx,bz]=trail[i], dx=bx-ax,dz=bz-az;
-    const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
-    nearest=Math.min(nearest,Math.hypot(x-ax-t*dx,z-az-t*dz));
-  }
-  return nearest;
-}
+export function distanceToTrail(x,z){let nearest=Infinity;for(const trail of trails)for(let i=1;i<trail.length;i++){const [ax,az]=trail[i-1],[bx,bz]=trail[i],dx=bx-ax,dz=bz-az;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));nearest=Math.min(nearest,Math.hypot(x-ax-t*dx,z-az-t*dz));}return nearest;}
 export function onBuildingSite(x,z){return settlement.some(s=>s.id!=='grove'&&s.id!=='lake'&&Math.abs(x-s.x)<s.w/2+1.5&&Math.abs(z-s.z)<s.d/2+1.5);}

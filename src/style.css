@@ -73,3 +73,6 @@ body.extreme-heat .vignette{background:radial-gradient(ellipse at center,transpa
 @media(pointer:coarse){#touch-pause{display:block}}
 @media(max-width:900px){.pause-columns{grid-template-columns:1fr 1fr}#pause-places{grid-column:1/-1}#pause-menu{padding:18px}.pause-sheet{padding:22px}#app>.map-container,body.walking #app>.map-container,body.aerial #app>.map-container{width:210px}}
 @media(max-width:580px){.pause-columns{grid-template-columns:1fr;gap:8px}#pause-places{grid-column:auto}#pause-menu{padding:10px}.pause-sheet{padding:18px}.pause-header{gap:10px}#pause-menu h1{font-size:34px}#app>.map-container,body.walking #app>.map-container,body.aerial #app>.map-container{top:14px;left:14px;width:185px}#app>.map-container.expanded{width:min(calc(100vw - 28px),calc(100svh - 28px))}}
+#operator-tools{display:none}body.controlling #operator-tools{display:block}
+#pause-menu #exit-code{display:block;width:100%;margin-top:9px;padding:12px;background:#15212a;border:1px solid #93a9b2;color:#e9f2f1;letter-spacing:5px;font:20px monospace}
+#exit-code-status{font-size:12px;line-height:1.6;color:#c1d6da}

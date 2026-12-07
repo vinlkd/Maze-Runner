@@ -27,16 +27,16 @@ export function buildArchitecture(scene, kit) {
     beam([x,eave+rise,z-d/2-.3],[x,eave+rise,z+d/2+.3],.22);
     for(const zz of [z-d/2+.6,z+d/2-.6])for(const side of [-1,1])beam([x,eave+rise-.2,zz],[x+side*w/2,eave-.2,zz],.16);
   }
-  function shell(id,{w,d,h=4.8,open=false,mat=thatch,front=-1}={}){
+  function shell(id,{w,d,h=4.8,open=false,mat=thatch,front=1}={}){
     const s=site(id),x=s.x,z=s.z;w??=s.w;d??=s.d;constructionCounts[id]=1;
     for(let i=0;i<=Math.ceil(w/4);i++){const xx=x-w/2+i*w/Math.ceil(w/4);for(const zz of [z-d/2,z+d/2])cylinder(xx,h/2,zz,.19,.13,h,bark);}
     for(const xx of [x-w/2,x+w/2]){beam([xx,h-.1,z-d/2],[xx,h-.1,z+d/2],.2);beam([xx,.5,z-d/2],[xx,h-.4,z-d/2+4],.12);}
     if(!open){
       // The front door and side windows remain open; collisions follow the walls.
-      for(let i=0;i<Math.ceil(w/.38);i++){const xx=x-w/2+.19+i*.38;block(xx,h*.47,z-d/2,.31,h*.94,.14);if(Math.abs(xx-x)>2)block(xx,h*.47,z+d/2,.31,h*.94,.14);}
+      for(let i=0;i<Math.ceil(w/.38);i++){const xx=x-w/2+.19+i*.38;if(front!==-1||Math.abs(xx-x)>2)block(xx,h*.47,z-d/2,.31,h*.94,.14);if(front!==1||Math.abs(xx-x)>2)block(xx,h*.47,z+d/2,.31,h*.94,.14);}
       for(const xx of [x-w/2,x+w/2])for(let i=0;i<Math.ceil(d/.38);i++){const zz=z-d/2+.19+i*.38;const window=Math.abs(zz-z)<d*.28;block(xx,window?.65:h*.47,zz,.15,window?1.3:h*.94,.31);if(window)block(xx,h-.5,zz,.15,1,.31);}
-      addCollider(x,z-d/2,w,.25);for(const xx of [x-w/2,x+w/2])addCollider(xx,z,.25,d);
-      addCollider(x-w/4-1,z+d/2,w/2-2,.25);addCollider(x+w/4+1,z+d/2,w/2-2,.25);
+      addCollider(x,z-front*d/2,w,.25);for(const xx of [x-w/2,x+w/2])addCollider(xx,z,.25,d);
+      addCollider(x-w/4-1,z+front*d/2,w/2-2,.25);addCollider(x+w/4+1,z+front*d/2,w/2-2,.25);
     }
     roof(x,z,w+2,d+2,h,Math.min(4,w*.2),mat);
     sign(s.name,x,h*.82,z+d/2+.2,Math.min(8,w*.65));
@@ -124,13 +124,16 @@ export function buildArchitecture(scene, kit) {
   const animalMat=new THREE.MeshStandardMaterial({color:'#aa9275',roughness:1});
   for(let i=0;i<7;i++){const x=pens.x+range(-12,11),z=pens.z+range(-8,9);const body=new THREE.Mesh(new THREE.SphereGeometry(.8,10,7),animalMat);body.position.set(x,.95,z);body.scale.set(.6,.7,1.1);body.castShadow=true;scene.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.4,8,6),animalMat);head.position.set(x,1.3,z-.9);head.castShadow=true;scene.add(head);for(const xx of [-.25,.25])for(const zz of [-.5,.5])cylinder(x+xx,.4,z+zz,.07,.055,.8,animalMat,5);for(const side of [-1,1]){const ear=block(x+side*.3,1.55,z-.9,.25,.12,.2,animalMat);ear.rotation.z=side*.4;}}
 
+  const barn=shell('barn',{h:7.5,mat:thatch,front:-1});
+  for(const dx of [-11,-5,5,11])crate(barn.x+dx,barn.z-4,2.2);
+  table(barn.x,barn.z+2,11,3,1.3);for(const dx of [-12,12])barrel(barn.x+dx,barn.z+4);
   const maps=shell('maproom',{h:4.5,mat:thatch});
   table(maps.x,maps.z,10,7,1.1);
   const miniatureMaterial=new THREE.MeshStandardMaterial({color:'#bea777',roughness:1});
   for(let z=0;z<25;z++)for(let x=0;x<25;x++){if(x>8&&x<16&&z>8&&z<16)continue;if(random()<.55)block(maps.x-4.6+x*.38,1.28,maps.z-3+z*.25,.035,.2,.24,miniatureMaterial);if(random()<.55)block(maps.x-4.6+x*.38,1.28,maps.z-3+z*.25,.37,.2,.035,miniatureMaterial);}
   block(maps.x,1.23,maps.z,2.6,.05,1.7,cropMaterial);
   for(let i=0;i<8;i++){block(maps.x-8+i*2.1,2,maps.z-7.4,1.4,2.2,.07,whiteCloth);for(let l=0;l<4;l++)block(maps.x-8+i*2.1,1.3+l*.4,maps.z-7.34,range(.5,1.2),.025,.01,timber);}
-  actions.set('maproom',{prompt:'E · Examinar a maquete',inspect:[maps.x+6,PLAYER_SCENE_HEIGHT,maps.z+4.5],lookAt:[maps.x,1.3,maps.z],message:'A maquete reúne os oito setores. Abra “Locais e setores” para visitar cada região.'});
+  actions.set('maproom',{prompt:'E · Examinar a maquete',inspect:[maps.x+6,PLAYER_SCENE_HEIGHT,maps.z+4.5],lookAt:[maps.x,1.3,maps.z],message:'Aberturas registradas: 7 - 1 - 5 - 2 - 6 - 4 - 8 - 3. Use a ordem no painel da c?mara suspensa.'});
 
   const tower=site('tower');constructionCounts.tower=1;
   for(const xx of [-4,4])for(const zz of [-4,4]){cylinder(tower.x+xx,11,tower.z+zz,.35,.22,22,bark);addCollider(tower.x+xx,tower.z+zz,.7,.7);}
@@ -151,7 +154,7 @@ export function buildArchitecture(scene, kit) {
   const grove=site('grove');constructionCounts.grove=1;
   for(let i=0;i<11;i++){const x=grove.x-12+(i%4)*7,z=grove.z-8+Math.floor(i/4)*8;const stone=block(x,.65,z,.8,1.3,.35,rockMat);stone.rotation.z=range(-.12,.12);block(x,.04,z+1,.9,.08,1.8,darkSoil);}
   sign('Lembramos de vocês',grove.x,2.5,grove.z-13,9,Math.PI);
-  for(const [x,z] of [[-23,20],[-16,27],[-10,14]]){const log=cylinder(x,.4,z,.4,.35,5,bark);log.rotation.z=Math.PI/2;addCollider(x,z,5,.8,0,.8);}
+  for(const [x,z] of [[10,22],[17,29],[23,16]]){const log=cylinder(x,.4,z,.4,.35,5,bark);log.rotation.z=Math.PI/2;addCollider(x,z,5,.8,0,.8);}
 
   // The Box has a real cage, visible cargo, and an animated lift platform.
   const boxSite=site('box');constructionCounts.box=1;

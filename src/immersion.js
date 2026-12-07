@@ -1,11 +1,15 @@
 import * as THREE from 'three';
-import { WORLD, POND, sectors, sectorSites, PLAYER_SCENE_HEIGHT } from './locations.js';
-import { gateOpenness, intersectsPanel, setMazeEdge } from './maze-dynamics.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import { WORLD, POND, sectors, sectorSites, PLAYER_SCENE_HEIGHT, moduleAt, regionAt, BRIDGES } from './locations.js';
+import { gateOpenness, intersectsPanel, setMazeEdge, dailyCycle, samplePatrolPath } from './maze-dynamics.js';
 
+import {bridgeFloorHeight} from './exit-mechanics.js';
+import {buildSectionSeven} from './section-seven.js';
 import { CLIMATES, createWeatherTransition } from './weather-transition.js';
 
-export function createImmersion({scene,renderer,camera,sun,sky,concrete,darkConcrete,box,cells,random,range,worldChunks}) {
-  const dynamicColliders=[],entrances=[],shutters=[],feeds=[],creatures=[];
+export function createImmersion({scene,renderer,camera,sun,sky,concrete,darkConcrete,box,cells,random,range,worldChunks,mazePlan}) {
+  const dynamicColliders=[],entrances=[],sectionDoors=[],shutters=[],feeds=[],creatures=[];
+  let shiftedDay=-1,activeSection=7,nextShadowUpdate=0;
   const atmosphere=createWeatherTransition();
   let weatherElapsed=0;
   const steel=new THREE.MeshStandardMaterial({color:'#313b3c',metalness:.75,roughness:.42});
@@ -17,44 +21,63 @@ export function createImmersion({scene,renderer,camera,sun,sky,concrete,darkConc
   const returnPosition=new THREE.Vector3(0,PLAYER_SCENE_HEIGHT,27);
   function mesh(geo,mat,x,y,z,sx=1,sy=1,sz=1,parent=scene){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=m.receiveShadow=true;m.userData.dynamic=true;parent.add(m);return m;}
   function block(mat,x,y,z,w,h,d,parent=scene){return mesh(box,mat,x,y,z,w,h,d,parent);}
-  function collider(){const c={minX:0,maxX:0,minZ:0,maxZ:0,minY:0,maxY:92,active:false};dynamicColliders.push(c);return c;}
-  function bound(c,x,z,w,d,minY=0,maxY=92){Object.assign(c,{minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY,maxY,active:true});}
+  function collider(){const c={minX:0,maxX:0,minZ:0,maxZ:0,minY:0,maxY:42,active:false};dynamicColliders.push(c);return c;}
+  function bound(c,x,z,w,d,minY=0,maxY=42){Object.assign(c,{minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY,maxY,active:true});}
   const cylinder=new THREE.CylinderGeometry(1,1,1,10);
   function beam(a,b,r,mat,parent=scene){const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),v=end.clone().sub(start),mid=start.clone().add(end).multiplyScalar(.5);const m=mesh(cylinder,mat,mid.x,mid.y,mid.z,r,v.length(),r,parent);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());return m;}
 
   // Two full-height concrete leaves disappear sideways into the perimeter.
   for(let side=0;side<4;side++){
     const angle=side*Math.PI/2,root=new THREE.Group();root.position.set(Math.sin(angle)*WORLD.clearingHalf,0,-Math.cos(angle)*WORLD.clearingHalf);root.rotation.y=-angle;scene.add(root);
-    for(const x of [-8.6,8.6]){block(darkConcrete,x,46,0,3.2,92,6,root);block(steel,x,38,-1.6,.22,76,.4,root);}
-    block(concrete,0,84,0,20,16,6,root);
-    const leaves=[-1,1].map(sign=>({sign,mesh:block(concrete,sign*10.8,38,0,6.7,76,3.8,root),c:collider()}));
-    entrances.push({root,leaves,angle,openness:1,closed:false,side});
-    block(steel,0,.06,0,16,.12,4,root);
+    for(const x of [-4.8,4.8]){block(darkConcrete,x,21,0,1.6,42,4,root);block(steel,x,18,-1.6,.22,36,.4,root);}
+    block(concrete,0,39,0,12,6,4,root);
+    const leaves=[-1,1].map(sign=>({sign,mesh:block(concrete,sign*6.35,18,0,3.9,36,2.4,root),c:collider()}));
+    const positions=new Float32Array(96*3);for(let i=0;i<96;i++){positions[i*3]=range(-4,4);positions[i*3+1]=range(.1,3);positions[i*3+2]=range(-1.5,1.5);}
+    const dustGeo=new THREE.BufferGeometry();dustGeo.setAttribute('position',new THREE.BufferAttribute(positions,3));const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:'#bdb49e',size:.13,transparent:true,opacity:0,depthWrite:false}));root.add(dust);
+    entrances.push({root,leaves,angle,openness:1,closed:false,side,dust});
+    block(steel,0,.06,0,10,.12,3,root);
   }
 
-  // Sliding sector bulkheads are chosen only on existing passages, outside sites.
-  for(let row=3;row<WORLD.size-3&&shutters.length<24;row+=4)for(let col=3;col<WORLD.size-3&&shutters.length<24;col+=7){
-    const x=(col-WORLD.mid)*16,z=(row-WORLD.mid)*16;
-    if(Math.max(Math.abs(x),Math.abs(z))<230||sectorSites.some(s=>Math.abs(s.x-x)<s.w/2+24&&Math.abs(s.z-z)<s.d/2+24)||random()>.25)continue;
+  // Sealed radial modules have one horizontal sliding gate each.
+  for(const sector of sectors){
+    const g=sector.gate,root=new THREE.Group();root.position.set(g.x,0,g.z);root.rotation.y=g.horizontal?0:Math.PI/2;scene.add(root);
+    for(const sign of [-1,1]){block(concrete,sign*5.5,21,0,1.6,42,4,root);block(steel,sign*5.5,17,0,.2,34,4.2,root);}
+    block(concrete,0,39,0,13,6,4,root);
+    const leaves=[-1,1].map(sign=>({sign,mesh:block(concrete,sign*2.2,17,0,4.4,34,2.2,root),c:collider()}));
+    const open=sector.number===7?1:0;for(const leaf of leaves){leaf.mesh.position.x=leaf.sign*(2.2+open*5);bound(leaf.c,g.x+(g.horizontal?leaf.mesh.position.x:0),g.z+(g.horizontal?0:-leaf.mesh.position.x),g.horizontal?4.4:2.2,g.horizontal?2.2:4.4,0,34);}
+    sectionDoors.push({sector,g,root,leaves,openness:open,closed:!open});
+    setMazeEdge(cells,WORLD.size,g.col,g.row,g.direction,!open);
+  }
+  for(let row=3;row<WORLD.size-3&&shutters.length<20;row+=7)for(let col=3;col<WORLD.size-3&&shutters.length<20;col+=11){
+    const x=(col-WORLD.mid)*WORLD.cell,z=(row-WORLD.mid)*WORLD.cell;
+    if(regionAt(x,z)!=='middle'||random()>.3)continue;
     const d=!cells[row*WORLD.size+col].walls[1]?1:!cells[row*WORLD.size+col].walls[2]?2:-1;if(d<0)continue;
-    const xx=x+(d===1?8:0),zz=z+(d===2?8:0),m=block(concrete,xx,-46,zz,d===1?2.5:16,92,d===1?16:2.5);
+    const xx=x+(d===1?WORLD.cell/2:0),zz=z+(d===2?WORLD.cell/2:0),m=block(concrete,xx,21,zz,d===1?1.5:10,42,d===1?10:1.5);
     shutters.push({mesh:m,c:collider(),x:xx,z:zz,col,row,d,open:1,target:1,closed:false});
   }
+  for(const b of BRIDGES){
+    const alongZ=b.axis==='z';block(black,b.x,-22,b.z,alongZ?30:12,2,alongZ?12:30);block(steel,b.x,-.25,b.z,alongZ?8.8:16,.5,alongZ?16:8.8);
+    for(const side of [-1,1]){
+      const x1=b.x+(alongZ?side*4.2:-8),x2=b.x+(alongZ?side*4.2:8),z1=b.z+(alongZ?-8:side*4.2),z2=b.z+(alongZ?8:side*4.2);
+      beam([x1,1.3,z1],[x2,1.3,z2],.07,steel);beam([x1,0,z1],[x1,1.3,z1],.07,steel);beam([x2,0,z2],[x2,1.3,z2],.07,steel);
+    }
+  }
+  const sectionSeven=buildSectionSeven({scene,block,mesh,beam,concrete,darkConcrete,steel,black,collider,bound});
 
   // Tiny recessed lenses are mounted on actual walls, well above eye level.
   const lensGeo=new THREE.SphereGeometry(1,10,8);
   for(const sector of sectors){
     const site=sector.sites[2],candidates=[];
     for(let row=1;row<WORLD.size-1;row++)for(let col=1;col<WORLD.size-1;col++){
-      const x=(col-WORLD.mid)*16,z=(row-WORLD.mid)*16;
+      const x=(col-WORLD.mid)*WORLD.cell,z=(row-WORLD.mid)*WORLD.cell;
       if(Math.hypot(x-site.x,z-site.z)>115)continue;
-      if(cells[row*WORLD.size+col].walls[0]&&site.z>z)candidates.push({x,z:z-6.65,d:Math.hypot(x-site.x,z-8-site.z)});
+      if(cells[row*WORLD.size+col].walls[0]&&site.z>z)candidates.push({x,z:z-WORLD.cell/2+.75,d:Math.hypot(x-site.x,z-WORLD.cell/2-site.z)});
     }
     const mount=candidates.sort((a,b)=>a.d-b.d)[0];if(!mount)continue;
-    block(black,mount.x,70,mount.z,.72,.46,.42);
-    mesh(lensGeo,glass,mount.x,69.97,mount.z+.24,.105,.105,.07);
-    for(let j=0;j<3;j++)block(darkConcrete,mount.x,70.15+j*.13,mount.z+.25,.95,.065,.55);
-    const view=new THREE.PerspectiveCamera(63,16/9,.2,480);view.position.set(mount.x,69.9,mount.z+.4);view.lookAt(site.x,5,site.z);
+    block(black,mount.x,33,mount.z,.72,.46,.42);
+    mesh(lensGeo,glass,mount.x,32.97,mount.z+.24,.105,.105,.07);
+    for(let j=0;j<3;j++)block(darkConcrete,mount.x,33.15+j*.13,mount.z+.25,.95,.065,.55);
+    const view=new THREE.PerspectiveCamera(63,16/9,.2,480);view.position.set(mount.x,32.9,mount.z+.4);view.lookAt(site.x,5,site.z);
     const target=new THREE.WebGLRenderTarget(320,180);target.texture.colorSpace=THREE.SRGBColorSpace;
     feeds.push({camera:view,target,sector:sector.number});
   }
@@ -87,10 +110,17 @@ export function createImmersion({scene,renderer,camera,sun,sky,concrete,darkConc
   for(const x of [-24,0,24]){const light=new THREE.PointLight('#b8dcf7',1000,90,2);light.position.set(x,23,1100);scene.add(light);}
   const roomFill=new THREE.HemisphereLight('#b6d9ef','#18242e',0);scene.add(roomFill);
 
+  const actorMaterial=new THREE.MeshStandardMaterial({vertexColors:true,metalness:.4,roughness:.58});
+  function batchActor(group){
+    const parts=group.children.filter(o=>o.isMesh);if(parts.length<2)return;
+    const geometries=parts.map(part=>{part.updateMatrix();const geo=part.geometry.clone().applyMatrix4(part.matrix),colors=new Float32Array(geo.attributes.position.count*3);for(let i=0;i<geo.attributes.position.count;i++)part.material.color.toArray(colors,i*3);geo.setAttribute('color',new THREE.BufferAttribute(colors,3));return geo;});
+    const merged=mergeGeometries(geometries);if(merged){const m=new THREE.Mesh(merged,actorMaterial);m.castShadow=m.receiveShadow=true;m.userData.dynamic=true;group.add(m);parts.forEach(p=>p.removeFromParent());}geometries.forEach(g=>g.dispose());
+  }
   // Organic bodies, articulated spider limbs, pistons, mandibles and a stinger.
   const sphere=new THREE.SphereGeometry(1,18,12);
-  for(const site of [sectors[6].sites[1],sectors[6].sites[3],sectors[6].sites[4]])for(const side of [-1,1]){
-    const root=new THREE.Group();root.position.set(site.x+side*25,0,site.z);scene.add(root);
+  for(const sector of sectors)for(const side of [-1,1]){
+    const site=sector.nest;
+    const root=new THREE.Group();root.position.set(site.x+side*8,0,site.z+8);scene.add(root);
     mesh(sphere,skin,0,4.3,0,3.1,2.5,5.2,root);mesh(sphere,skin,0,4,-4.5,2.5,2,2.1,root);
     for(let j=0;j<8;j++){mesh(sphere,black,0,4.1,-3.5+j*1.05,3.22,1.9,.2,root);for(const sign of [-1,1])mesh(sphere,skin,sign*2.2,5.2,-3.5+j*1.05,.65,.65,.7,root);}
     const legs=[];
@@ -106,7 +136,9 @@ export function createImmersion({scene,renderer,camera,sun,sky,concrete,darkConc
     const points=[[0,0,0],[0,3,1],[0,6,0],[0,8,-2],[0,7,-4.5]];
     for(let j=1;j<points.length;j++){beam(points[j-1],points[j],.35,steel,tail);mesh(sphere,black,...points[j],.52,.52,.52,tail);}
     const sting=mesh(new THREE.ConeGeometry(.38,2.2,8),steel,0,6.2,-4.6,1,1,1,tail);sting.rotation.x=Math.PI;
-    creatures.push({root,legs,tail,x:root.position.x,z:root.position.z,phase:range(0,6.28),c:collider()});
+    for(const leg of legs)batchActor(leg.limb);batchActor(tail);batchActor(root);
+    const spine=mazePlan.routes.find(r=>r.sector===sector.number&&r.kind==='patrol-spine'),nestIndex=spine.points.findIndex(p=>p[0]===site.x&&p[1]===site.z),path=spine.points.slice(0,nestIndex+1).reverse();
+    creatures.push({root,legs,tail,x:root.position.x,z:root.position.z,phase:range(0,6.28),travel:side<0?0:35,path,sector:sector.number,c:collider()});
   }
 
   // Local precipitation keeps the GPU budget independent of the full maze area.
@@ -134,24 +166,45 @@ export function createImmersion({scene,renderer,camera,sun,sky,concrete,darkConc
     const activeDt=paused?0:dt;weatherElapsed+=activeDt;lastTime=weatherElapsed;if(dayCycle&&!paused)clock+=activeDt;
     if(autoWeather&&weatherElapsed>nextWeather&&atmosphere.phase==='stable'){const choices=Object.keys(CLIMATES).filter(key=>key!==weather);setWeather(choices[Math.floor(random()*choices.length)]);nextWeather=weatherElapsed+range(160,260);}
     const c=atmosphere.update(activeDt),inRoom=mode==='control';
-    if(clock>nextShift){shiftMaze();nextShift=clock+90;}
+    const cycle=dailyCycle(clock);activeSection=cycle.section;
+    if(cycle.phase>=215&&shiftedDay!==cycle.dayIndex){shiftMaze();shiftedDay=cycle.dayIndex;}
     const openness=gateOpenness(clock,gateMode);
     for(const gate of entrances){
-      const proposed=THREE.MathUtils.damp(gate.openness,openness,.5,dt);
-      let blocked=false;
-      for(const leaf of gate.leaves){const local=leaf.sign*(3.35+proposed*7.5),x=gate.root.position.x+Math.cos(gate.angle)*local,z=gate.root.position.z+Math.sin(gate.angle)*local;bound(leaf.c,x,z,gate.side%2?3.8:6.7,gate.side%2?6.7:3.8);if(proposed<gate.openness&&obstructed(leaf.c,player))blocked=true;}
+      const proposed=THREE.MathUtils.damp(gate.openness,openness,.5,activeDt);let blocked=false;
+      const moving=Math.abs(proposed-gate.openness)>.0004;gate.dust.material.opacity=THREE.MathUtils.damp(gate.dust.material.opacity,moving?.5:0,2,dt);gate.dust.position.y=Math.sin(clock)*.25;
+      if(moving&&weatherElapsed>nextShadowUpdate){renderer.shadowMap.needsUpdate=true;nextShadowUpdate=weatherElapsed+.4;}
+      for(const leaf of gate.leaves){const local=leaf.sign*(1.95+proposed*4.4),x=gate.root.position.x+Math.cos(gate.angle)*local,z=gate.root.position.z+Math.sin(gate.angle)*local;bound(leaf.c,x,z,gate.side%2?2.4:3.9,gate.side%2?3.9:2.4,0,36);if(proposed<gate.openness&&obstructed(leaf.c,player))blocked=true;}
       if(!blocked)gate.openness=proposed;
-      for(const leaf of gate.leaves){leaf.mesh.position.x=leaf.sign*(3.35+gate.openness*7.5);const x=gate.root.position.x+Math.cos(gate.angle)*leaf.mesh.position.x,z=gate.root.position.z+Math.sin(gate.angle)*leaf.mesh.position.x;bound(leaf.c,x,z,gate.side%2?3.8:6.7,gate.side%2?6.7:3.8);}
+      for(const leaf of gate.leaves){leaf.mesh.position.x=leaf.sign*(1.95+gate.openness*4.4);bound(leaf.c,gate.root.position.x+Math.cos(gate.angle)*leaf.mesh.position.x,gate.root.position.z+Math.sin(gate.angle)*leaf.mesh.position.x,gate.side%2?2.4:3.9,gate.side%2?3.9:2.4,0,36);}
       const closed=gate.openness<.14;
       if(closed!==gate.closed){gate.closed=closed;const M=WORLD.mid,MIN=WORLD.clearMin,MAX=WORLD.clearMax;const [col,row,d]=[[M,MIN,0],[MAX,M,1],[M,MAX,2],[MIN,M,3]][gate.side];setMazeEdge(cells,WORLD.size,col,row,d,closed);notify();}
     }
-    for(const shutter of shutters){
-      bound(shutter.c,shutter.x,shutter.z,shutter.d===1?2.5:16,shutter.d===1?16:2.5,0,Math.max(0,(1-shutter.open)*92));
-      if(!(shutter.target<shutter.open&&obstructed(shutter.c,player,3)))shutter.open=THREE.MathUtils.damp(shutter.open,shutter.target,.34,activeDt);
-      shutter.mesh.position.y=46-shutter.open*92;shutter.c.maxY=Math.max(0,(1-shutter.open)*92);shutter.c.active=shutter.c.maxY>.1;
-      const closed=shutter.c.maxY>1;if(closed!==shutter.closed){shutter.closed=closed;setMazeEdge(cells,WORLD.size,shutter.col,shutter.row,shutter.d,closed);notify();}
+    // A new module cannot open until the previous module has fully closed.
+    const previousStillOpen=sectionDoors.some(g=>g.sector.number!==activeSection&&g.openness>.02);
+    for(const door of sectionDoors){
+      const selected=door.sector.number===activeSection,target=selected&&!previousStillOpen?gateOpenness(clock):0;
+      const candidate=THREE.MathUtils.damp(door.openness,target,.65,activeDt);let blocked=false;
+      for(const leaf of door.leaves){const local=leaf.sign*(2.2+candidate*5),x=door.g.x+(door.g.horizontal?local:0),z=door.g.z+(door.g.horizontal?0:-local);bound(leaf.c,x,z,door.g.horizontal?4.4:2.2,door.g.horizontal?2.2:4.4,0,34);if(candidate<door.openness&&obstructed(leaf.c,player))blocked=true;}
+      if(!blocked)door.openness=candidate;
+      for(const leaf of door.leaves){leaf.mesh.position.x=leaf.sign*(2.2+door.openness*5);bound(leaf.c,door.g.x+(door.g.horizontal?leaf.mesh.position.x:0),door.g.z+(door.g.horizontal?0:-leaf.mesh.position.x),door.g.horizontal?4.4:2.2,door.g.horizontal?2.2:4.4,0,34);}
+      const closed=door.openness<.14;if(closed!==door.closed){door.closed=closed;setMazeEdge(cells,WORLD.size,door.g.col,door.g.row,door.g.direction,closed);notify();}
     }
-    for(const creature of creatures){const t=clock*.55+creature.phase;creature.root.position.z=creature.z+Math.sin(t*.28)*13;creature.root.position.y=Math.sin(t*2)*.16;creature.root.rotation.y=Math.cos(t*.28)>0?0:Math.PI;for(const leg of creature.legs){leg.limb.rotation.x=Math.sin(t*2+leg.phase)*.22;leg.limb.rotation.z=Math.cos(t*2+leg.phase)*.12;}creature.tail.rotation.x=Math.sin(t*.5)*.12;bound(creature.c,creature.root.position.x,creature.root.position.z,6,12,0,9);}
+    for(const shutter of shutters){
+      const candidate=THREE.MathUtils.damp(shutter.open,shutter.target,.34,activeDt),xx=shutter.x+(shutter.d===2?candidate*10:0),zz=shutter.z+(shutter.d===1?candidate*10:0);
+      bound(shutter.c,xx,zz,shutter.d===1?1.5:10,shutter.d===1?10:1.5);
+      if(!(candidate<shutter.open&&obstructed(shutter.c,player,3)))shutter.open=candidate;
+      shutter.mesh.position.set(shutter.x+(shutter.d===2?shutter.open*10:0),21,shutter.z+(shutter.d===1?shutter.open*10:0));
+      bound(shutter.c,shutter.mesh.position.x,shutter.mesh.position.z,shutter.d===1?1.5:10,shutter.d===1?10:1.5);
+      const closed=shutter.open<.8;if(closed!==shutter.closed){shutter.closed=closed;setMazeEdge(cells,WORLD.size,shutter.col,shutter.row,shutter.d,closed);notify();}
+    }
+    sectionSeven.update(clock,dt,player,paused);
+    for(const creature of creatures){
+      const active=creature.sector===activeSection&&gateOpenness(clock)>.8,t=(active?clock*.55:0)+creature.phase;
+      if(active)creature.travel+=activeDt*2.8;else creature.travel=THREE.MathUtils.damp(creature.travel,0,.7,activeDt);
+      const at=samplePatrolPath(creature.path,creature.travel);creature.root.position.set(at.x,Math.sin(t*2)*.12,at.z);creature.root.rotation.y=at.yaw;
+      for(const leg of creature.legs){leg.limb.rotation.x=active?Math.sin(t*2+leg.phase)*.22:0;leg.limb.rotation.z=active?Math.cos(t*2+leg.phase)*.12:0;}creature.tail.rotation.x=Math.sin(t*.5)*.12;
+      bound(creature.c,at.x,at.z,6,6,0,9);
+    }
     const day=(clock%360)/360;isNight=day>.65&&day<.93;const night=dayCycle?(1-THREE.MathUtils.smoothstep(day,.57,.69))+THREE.MathUtils.smoothstep(day,.93,1):1;
     sun.intensity=THREE.MathUtils.damp(sun.intensity,inRoom?.2:c.sun*(.05+.95*night),2,dt);
     hemi.intensity=THREE.MathUtils.damp(hemi.intensity,inRoom?.2:1.5*(.2+.8*night),2,dt);roomFill.intensity=inRoom?1.1:0;
@@ -170,9 +223,10 @@ export function createImmersion({scene,renderer,camera,sun,sky,concrete,darkConc
     if(underwater&&scene.fog){scene.fog.color.set('#24534c');scene.fog.density=.095;}
     hazeUniform.value=time;heatUniform.value=c.heat;
     if(inRoom&&time>feedTime){
-      feedTime=time+.12;const pending=feeds.filter(f=>!f.initialized),updates=pending.length?pending:[feeds[feedIndex++%feeds.length]];for(const feed of updates){if(!feed)continue;feed.initialized=true;const savedSun=sun.intensity,savedHemi=hemi.intensity;sun.intensity=c.sun*(isNight?.1:1);hemi.intensity=isNight?.3:1.5;const target=renderer.getRenderTarget(),savedFog=scene.fog,savedSky=sky.visible,savedRain=rain.visible;const visibility=worldChunks.map(chunk=>chunk.mesh.visible);for(const chunk of worldChunks)chunk.mesh.visible=true;room.visible=false;rain.visible=false;sky.visible=true;scene.fog=new THREE.FogExp2(isNight?'#18232c':c.sky,c.fog);renderer.setRenderTarget(feed.target);renderer.clear();renderer.render(scene,feed.camera);renderer.setRenderTarget(target);scene.fog=savedFog;room.visible=true;worldChunks.forEach((chunk,i)=>chunk.mesh.visible=visibility[i]);sky.visible=savedSky;rain.visible=savedRain;sun.intensity=savedSun;hemi.intensity=savedHemi;}
+      feedTime=time+.4;const pending=feeds.filter(f=>!f.initialized),updates=pending.length?pending:[feeds[feedIndex++%feeds.length]];for(const feed of updates){if(!feed)continue;feed.initialized=true;const savedSun=sun.intensity,savedHemi=hemi.intensity;sun.intensity=c.sun*(isNight?.1:1);hemi.intensity=isNight?.3:1.5;const target=renderer.getRenderTarget(),savedFog=scene.fog,savedSky=sky.visible,savedRain=rain.visible;const visibility=worldChunks.map(chunk=>chunk.mesh.visible);for(const chunk of worldChunks){const dx=chunk.x-feed.camera.position.x,dz=chunk.z-feed.camera.position.z;chunk.mesh.visible=dx*dx+dz*dz<600*600;}room.visible=false;rain.visible=false;sky.visible=true;scene.fog=new THREE.FogExp2(isNight?'#18232c':c.sky,c.fog);renderer.setRenderTarget(feed.target);renderer.clear();renderer.render(scene,feed.camera);renderer.setRenderTarget(target);scene.fog=savedFog;room.visible=true;worldChunks.forEach((chunk,i)=>chunk.mesh.visible=visibility[i]);sky.visible=savedSky;rain.visible=savedRain;sun.intensity=savedSun;hemi.intensity=savedHemi;}
     }
-    const status=document.getElementById('pause-status');if(status&&!status.closest('[hidden]'))status.textContent=`${isNight?'Noite':'Dia'} · ${reconfigurations} reconfigurações · ${feeds.length} câmeras nos setores`;
+    const status=document.getElementById('pause-status');if(status&&!status.closest('[hidden]'))status.textContent=`Dia ${dailyCycle(clock).day} / Se??o ${activeSection} / ${isNight?'Noite':'Dia'} / ${reconfigurations} reconfigura??es`;
+
   }
-  return {update,setWeather,shiftMaze,returnPosition,rememberPosition(p){returnPosition.copy(p);},setAutoWeather(v){autoWeather=v;nextWeather=lastTime+75;},setDayCycle(v){dayCycle=v;},setGateMode(v){gateMode=v;},setTime(v){clock=v*360;nextShift=clock+90;},fogDensity(mode){return mode==='control'?0:camera.position.y>220?.0002:atmosphere.state.fog;},collides(x,z,feetY,radius,height){return dynamicColliders.some(c=>intersectsPanel(c,x,z,feetY,radius,height));},get status(){return {weather,weatherPhase:atmosphere.phase,weatherRemaining:Math.round(atmosphere.remaining),weatherState:atmosphere.state,gateMode,clock,night:isNight,entrances:entrances.map(g=>({openness:g.openness,closed:g.closed})),movingWalls:shutters.length,reconfigurations,cameras:feeds.length,grievers:creatures.length};}};
+  return {update,setWeather,shiftMaze,returnPosition,interact(player,mode){return mode==='walk'&&sectionSeven.interact(player);},submitExitCode:sectionSeven.submit,floorHeight:(x,z)=>sectionSeven.floorHeight(x,z)??bridgeFloorHeight(x,z),reachedExit:sectionSeven.reachedExit,advanceDay(){clock=(Math.floor(clock/360)+1)*360+15;},rememberPosition(p){returnPosition.copy(p);},setAutoWeather(v){autoWeather=v;nextWeather=lastTime+75;},setDayCycle(v){dayCycle=v;},setGateMode(v){gateMode=v;},setTime(v){clock=Math.floor(clock/360)*360+v*360;nextShift=clock+90;},fogDensity(mode){return mode==='control'?0:camera.position.y>220?.0002:atmosphere.state.fog;},collides(x,z,feetY,radius,height){return dynamicColliders.some(c=>intersectsPanel(c,x,z,feetY,radius,height));},get status(){return {day:dailyCycle(clock).day,activeSection,sectionDoors:sectionDoors.map(d=>({number:d.sector.number,openness:d.openness,closed:d.closed})),exit:sectionSeven.status,weather,weatherPhase:atmosphere.phase,weatherRemaining:Math.round(atmosphere.remaining),weatherState:atmosphere.state,gateMode,clock,night:isNight,entrances:entrances.map(g=>({openness:g.openness,closed:g.closed})),movingWalls:shutters.length,reconfigurations,cameras:feeds.length,grievers:creatures.length};}};
 }
