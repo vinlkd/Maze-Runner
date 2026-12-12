@@ -14,13 +14,15 @@ import { setupExploration } from './region-exploration.js';
 import { generateMaze } from './maze-layout.js';
 import { createPlayerMotion } from './player-motion.js';
 import { createImmersion } from './immersion.js';
+import { loadSurfaceMaterials } from './surface-materials.js';
+import { createGrassGeometry } from './grass-geometry.js';
 import { setupPauseMenu } from './pause-menu.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('world');
 const mobile = matchMedia('(pointer: coarse)').matches;
 const qualityProfiles={
- auto:{pixelRatio:1,maxPixels:1400000,shadowSize:1024,distance:1250,grass:.6,bloom:false},
+ auto:{pixelRatio:1,maxPixels:1700000,shadowSize:2048,distance:1250,grass:.6,bloom:false},
  high:{pixelRatio:1.4,maxPixels:2600000,shadowSize:2048,distance:1900,grass:1,bloom:true},
  ultra:{pixelRatio:2,maxPixels:5200000,shadowSize:4096,distance:2800,grass:1,bloom:true},
  low:{pixelRatio:.8,maxPixels:800000,shadowSize:512,distance:800,grass:.35,bloom:false},
@@ -58,10 +60,10 @@ orbit.update();
 const sun = new THREE.DirectionalLight('#fff0cf', 3.8);
 sun.position.set(-200, 310, 140);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -180, right: 180, top: 180, bottom: -180, near: 1, far: 2300 });
 sun.shadow.bias = -.00025;
-sun.shadow.normalBias = .09;
+sun.shadow.normalBias = .035;
 sun.shadow.radius = 3;
 scene.add(sun, sun.target);
 const sunOffset=sun.position.clone(),shadowFocus=new THREE.Vector3();
@@ -79,7 +81,7 @@ scene.add(sky);
 const environmentScene=new THREE.Scene();environmentScene.add(sky.clone());
 const environmentGenerator=new THREE.PMREMGenerator(renderer);
 scene.environment=environmentGenerator.fromScene(environmentScene,.04,.1,6000).texture;
-scene.environmentIntensity=.04;
+scene.environmentIntensity=.18;
 environmentGenerator.dispose();
 
 function texture(size, draw, repeat = 1) {
@@ -92,65 +94,47 @@ function texture(size, draw, repeat = 1) {
   t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   return t;
 }
-const concreteMap = texture(1024, (ctx, s) => {
-  ctx.fillStyle = '#899087'; ctx.fillRect(0, 0, s, s);
-  for (let i = 0; i < 95000; i++) {
-    const v = Math.floor(range(60, 165));
-    ctx.fillStyle = `rgba(${v},${v + 4},${v - 3},${range(.03, .2)})`;
-    ctx.fillRect(random() * s, random() * s, range(1, 5), range(1, 4));
-  }
-  for (let i = 0; i < 280; i++) {
-    const x = random() * s, y = random() * s, r = range(12, 170);
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(24,36,24,${range(.02, .16)})`); g.addColorStop(1, 'rgba(30,40,30,0)');
-    ctx.fillStyle = g; ctx.fillRect(x-r,y-r,r*2,r*2);
-  }
-  for (let y = 0; y < s; y += 128) {
-    ctx.fillStyle = '#27302945'; ctx.fillRect(0,y,s,2);
-    ctx.fillStyle = '#d4d7c328'; ctx.fillRect(0,y+3,s,2);
-    for (let x = 0; x < s; x += 256) { const xx=x+(y%256?128:0); ctx.fillStyle='#26302544';ctx.fillRect(xx,y,2,128); }
-  }
-  for (let i=0;i<65;i++) {
-    let x=random()*s,y=random()*s;ctx.beginPath();ctx.moveTo(x,y);
-    for(let j=0;j<8;j++){x+=range(-12,12);y+=range(4,20);ctx.lineTo(x,y);}
-    ctx.strokeStyle='#28332c35';ctx.lineWidth=range(.5,1.5);ctx.stroke();
-  }
-}, 2);
-concreteMap.repeat.set(5, 14);
-const concrete = new THREE.MeshStandardMaterial({ map: concreteMap, bumpMap: concreteMap, bumpScale: .19, roughness: .96, color: '#b7b8b3' });
-const darkConcrete = new THREE.MeshStandardMaterial({ map: concreteMap, bumpMap: concreteMap, bumpScale:.15, color:'#737c6d', roughness:1 });
-const groundMap = texture(1024, (ctx,s) => {
-  ctx.fillStyle='#51563a';ctx.fillRect(0,0,s,s);
-  for(let i=0;i<85000;i++){const x=random()*s,y=random()*s;ctx.strokeStyle=['#6d7046','#313e2a','#8c8250','#555f38'][i%4];ctx.globalAlpha=range(.15,.6);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+range(-4,4),y+range(1,8));ctx.stroke();}ctx.globalAlpha=1;
-}, 300);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(5000,5000),new THREE.MeshStandardMaterial({map:groundMap,bumpMap:groundMap,bumpScale:.16,roughness:1}));
+const surfaces=await loadSurfaceMaterials(renderer);
+const {concrete,darkConcrete}=surfaces,concreteMap=concrete.map;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(5000,5000),surfaces.ground);
 const bridgeCut=BRIDGES.map(b=>`(abs(groundXZ.x-(${b.x.toFixed(1)}))<${b.axis==='z'?'15.0':'6.0'} && abs(groundXZ.y-(${b.z.toFixed(1)}))<${b.axis==='z'?'6.0':'15.0'})`).join(' || ');
 ground.material.onBeforeCompile=shader=>{
  shader.vertexShader='varying vec2 groundXZ;\n'+shader.vertexShader;
  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ngroundXZ=vec2(position.x,-position.y);');
- shader.fragmentShader='varying vec2 groundXZ;\n'+shader.fragmentShader;
+ shader.uniforms.forestColor={value:surfaces.forest.map};
+ shader.fragmentShader='uniform sampler2D forestColor; varying vec2 groundXZ;\n'+shader.fragmentShader;
+ shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat groundPatch=sin(groundXZ.x*.067+sin(groundXZ.y*.08))*sin(groundXZ.y*.053);\ndiffuseColor.rgb*=mix(vec3(.79,.84,.67),vec3(1.06,1.03,.86),groundPatch*.5+.5);\nfloat forestFloor=smoothstep(8.0,18.0,groundXZ.y)*(1.0-smoothstep(-22.0,-8.0,groundXZ.x+groundPatch*4.0));\ndiffuseColor.rgb=mix(diffuseColor.rgb,texture2D(forestColor,groundXZ/8.0).rgb*vec3(.62,.68,.51),forestFloor);');
  shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>\nif(length((groundXZ-vec2(${POND.x.toFixed(1)},${POND.z.toFixed(1)}))/vec2(${POND.rx.toFixed(1)},${POND.rz.toFixed(1)}))<1.0 || length((groundXZ-vec2(${EXIT.x.toFixed(1)},${EXIT.z.toFixed(1)}))/vec2(${EXIT.rx.toFixed(1)},${EXIT.rz.toFixed(1)}))<1.0 || ${bridgeCut}) discard;`);
 };
 ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 
-// A 190 m Glade connects to shared rings and eight sealed radial modules.
+// A 290 m Glade connects to shared rings and eight sealed radial modules.
 const {size:N,cell:CELL,mid:MID,clearMin:CLEAR_MIN,clearMax:CLEAR_MAX,clearingHalf:GLADE_HALF}=WORLD;
 const HALF=N*CELL/2, GLADE_SCALE=GLADE_HALF/56;
 const mazePlan=generateMaze();
 const {cells}=mazePlan;
 const index=(x,z)=>z*N+x;
-const colliders=[],colliderGrid=new Map(),worldChunks=[],wallData=[],trimData=[],pillarData=[],ivyData=[];
+const colliders=[],colliderGrid=new Map(),worldChunks=[],wallData=[],trimData=[],pillarData=[],ivyData=[],reliefData=[];
 function addCollider(x,z,w,d,minY=0,maxY=Infinity){const c={minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY,maxY};colliders.push(c);for(let gx=Math.floor((c.minX-.75)/32);gx<=Math.floor((c.maxX+.75)/32);gx++)for(let gz=Math.floor((c.minZ-.75)/32);gz<=Math.floor((c.maxZ+.75)/32);gz++){const key=gx+':'+gz;if(!colliderGrid.has(key))colliderGrid.set(key,[]);colliderGrid.get(key).push(c);}}
 function wall(x,z,horizontal){
  if(Math.hypot(x,z)>WORLD.radius)return;
  if(Math.hypot((x-EXIT.x)/EXIT.rx,(z-EXIT.z)/EXIT.rz)<1.03)return;
  const h=WORLD.wallHeight+range(-.4,.5),thickness=wallThicknessAt(x,z),w=horizontal?CELL+thickness:thickness,d=horizontal?thickness:CELL+thickness;
  wallData.push({x,y:h/2,z,sx:w,sy:h,sz:d,color:'#c6c8c1'});addCollider(x,z,w,d);
+ // Inset joints and raised cast-concrete slabs have a physical silhouette and cast shadows.
+ const clearingEdge=Math.abs(Math.max(Math.abs(x),Math.abs(z))-GLADE_HALF)<1;
+ const raised=Math.hypot(x,z)<335&&(clearingEdge||random()<.16);
+ if(raised){
+  for(const face of [-1,1])for(let tier=0;tier<6;tier++)for(let col=0;col<2;col++){
+   const along=(col-.5)*CELL/2,depth=range(.15,.38),offset=face*(thickness/2+depth/2);
+   reliefData.push({x:x+(horizontal?along:offset),y:3.5+tier*6.8,z:z+(horizontal?offset:along),sx:horizontal?CELL/2-.13:depth,sy:6.58,sz:horizontal?depth:CELL/2-.13,color:new THREE.Color().setHSL(.13,.035,range(.65,.85))});
+  }
+ }
  trimData.push({x,y:.65,z,sx:w+.08,sy:1.3,sz:d+.08});
  if(random()<.035)pillarData.push({x,y:h/2,z,sx:thickness+.2,sy:h,sz:thickness+.2});
  const inner=regionAt(x,z)==='inner';
  if((inner&&random()<.7)||(!inner&&random()<.10))for(let k=0;k<(inner?2:1);k++){
-  const offset=thickness/2+.035,side=Math.abs(x)>Math.abs(z)?(x>0?-1:1):(z>0?-1:1);
+  const offset=thickness/2+(raised?.42:.035),side=Math.abs(x)>Math.abs(z)?(x>0?-1:1):(z>0?-1:1);
   ivyData.push({x:x+(horizontal?range(-CELL*.35,CELL*.35):side*offset),y:range(7,29),z:z+(horizontal?side*offset:range(-CELL*.35,CELL*.35)),angle:horizontal?(side<0?Math.PI:0):(side<0?-Math.PI/2:Math.PI/2),scale:range(3,7)});
  }
 }
@@ -160,11 +144,12 @@ for(let i=0;i<512;i++){const angle=(i+.5)*Math.PI*2/512;wallData.push({x:Math.si
 const dummy=new THREE.Object3D();
 function instances(geo,mat,data,cast=true,receive=true){const mesh=new THREE.InstancedMesh(geo,mat,data.length);data.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx||0,p.ry||0,p.rz||0);if(p.quaternion)dummy.quaternion.copy(p.quaternion);dummy.scale.set(p.sx??1,p.sy??1,p.sz??1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(p.color)mesh.setColorAt(i,new THREE.Color(p.color));});mesh.castShadow=cast;mesh.receiveShadow=receive;scene.add(mesh);return mesh;}
 function spatialInstances(geo,mat,data,foliageLOD=false){const bins=new Map();for(const p of data){const x=Math.floor(p.x/128),z=Math.floor(p.z/128),key=x+':'+z;if(!bins.has(key))bins.set(key,{x:x*128+64,z:z*128+64,data:[]});bins.get(key).data.push(p);}for(const b of bins.values()){if(foliageLOD)for(let i=b.data.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[b.data[i],b.data[j]]=[b.data[j],b.data[i]];}const mesh=instances(geo,mat,b.data);mesh.computeBoundingSphere();worldChunks.push({mesh,x:b.x,z:b.z,foliageLOD,fullCount:b.data.length});}}
-function updateWorldVisibility(){const aerial=camera.position.y>220,distance=qualityProfiles[currentQuality].distance,distanceSq=distance*distance;for(const c of worldChunks){const dx=camera.position.x-c.x,dz=camera.position.z-c.z;const d2=dx*dx+dz*dz;c.mesh.visible=aerial||d2<distanceSq;if(c.foliageLOD){const full=currentQuality==='ultra'||currentQuality==='high';const density=aerial?.3:d2<10000?1:d2<90000?(full?.75:.5):(full?.4:.22);c.mesh.count=Math.max(1,Math.floor(c.fullCount*density));}}const far=aerial?5500:distance+150;if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}}
+function updateWorldVisibility(){const aerial=camera.position.y>220,distance=qualityProfiles[currentQuality].distance,distanceSq=distance*distance;for(const c of worldChunks){const dx=camera.position.x-c.x,dz=camera.position.z-c.z;const d2=dx*dx+dz*dz;c.mesh.visible=aerial||d2<distanceSq;if(c.grassLOD){const density=aerial?.12:d2<1600?1:d2<6400?.62:d2<22500?.26:.08;c.mesh.count=Math.max(1,Math.floor(c.fullCount*grassFactor*density));c.mesh.visible=aerial||d2<120000;}if(c.foliageLOD){const full=currentQuality==='ultra'||currentQuality==='high';const density=aerial?.3:d2<10000?1:d2<90000?(full?.75:.5):(full?.4:.22);c.mesh.count=Math.max(1,Math.floor(c.fullCount*density));}}const far=aerial?5500:distance+150;if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}}
 const box=new THREE.BoxGeometry(1,1,1);
 spatialInstances(box,concrete,wallData);
 spatialInstances(box,darkConcrete,trimData);
 spatialInstances(box,darkConcrete,pillarData);
+spatialInstances(box,concrete,reliefData);
 function meshBox(x,y,z,w,h,d,mat=concrete){const m=new THREE.Mesh(box,mat);m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=m.receiveShadow=true;scene.add(m);return m;}
 const ivyMap=texture(512,(ctx,s)=>{
  function leaf(x,y,angle,size){ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.beginPath();ctx.moveTo(0,-size);ctx.bezierCurveTo(size,-size,size,size,0,size*.6);ctx.bezierCurveTo(-size,size,-size,-size,0,-size);ctx.fillStyle=['#3d5327','#526435','#647545','#344a2b','#74804a'][Math.floor(random()*5)];ctx.fill();ctx.strokeStyle='#8c98664d';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(0,-size*.7);ctx.lineTo(0,size*.5);ctx.stroke();ctx.restore();}
@@ -174,27 +159,29 @@ const ivyMaterial=new THREE.MeshStandardMaterial({map:ivyMap,alphaTest:.5,side:T
 instances(new THREE.PlaneGeometry(1,1),ivyMaterial,ivyData.map(p=>({x:p.x,y:p.y,z:p.z,ry:p.angle,sx:p.scale,sy:p.scale*2,sz:1})),true);
 
 // Winding dirt paths remain clear of vegetation, from each entrance to the camp.
-const dirtMap=texture(512,(ctx,s)=>{ctx.fillStyle='#8b8264';ctx.fillRect(0,0,s,s);for(let i=0;i<42000;i++){ctx.fillStyle=i%2?'#403e2f38':'#c1b18c45';ctx.fillRect(random()*s,random()*s,range(1,4),range(1,3));}},8);
+const dirtMap=surfaces.dirt.map;
 function pathWidth(x,z){return distanceToTrail(x,z);}
 function createTrail(points,width=4.5){
  const vertices=[],uv=[],indices=[];
  for(let i=1;i<points.length;i++){const [ax,az]=points[i-1],[bx,bz]=points[i],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),nx=-dz/len*width/2,nz=dx/len*width/2,base=vertices.length/3;vertices.push(ax+nx,.035,az+nz,ax-nx,.035,az-nz,bx+nx,.035,bz+nz,bx-nx,.035,bz-nz);uv.push(0,0,1,0,0,len/12,1,len/12);indices.push(base,base+2,base+1,base+1,base+2,base+3);}
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:dirtMap,roughness:1,side:THREE.DoubleSide}));mesh.receiveShadow=true;scene.add(mesh);
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,surfaces.dirt);mesh.receiveShadow=true;scene.add(mesh);
 }
 trails.forEach(t=>createTrail(t));
 
 const windUniform={value:0},windStrength={value:1};
-const grassMaterial=new THREE.MeshStandardMaterial({color:'#e0e8c2',roughness:1,side:THREE.DoubleSide});
-grassMaterial.onBeforeCompile=(shader)=>{shader.uniforms.windTime=windUniform;shader.uniforms.windStrength=windStrength;shader.vertexShader='uniform float windTime; uniform float windStrength; varying float bladeHeight;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nbladeHeight=uv.y;');shader.fragmentShader='varying float bladeHeight;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(.27,.34,.16),vec3(1.05,1.12,.72),sqrt(bladeHeight));');shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 grassWorld = instanceMatrix * vec4(position, 1.0);\ntransformed.x += sin(windTime * 1.7 + grassWorld.x * .25 + grassWorld.z * .19) * pow(uv.y, 2.0) * .17 * windStrength;');};
-const grassGeo=new THREE.BufferGeometry();
-grassGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.045,0,0,.045,0,0,-.025,.45,0,.025,.45,0,.12,.95,0],3));
-grassGeo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,.5,1,.5,.5,1],2));grassGeo.setIndex([0,1,2,1,3,2,2,3,4]);grassGeo.computeVertexNormals();
+const grassMaterial=new THREE.MeshStandardMaterial({color:'#d4dfb2',roughness:1,side:THREE.DoubleSide});
+grassMaterial.onBeforeCompile=(shader)=>{shader.uniforms.windTime=windUniform;shader.uniforms.windStrength=windStrength;shader.vertexShader='uniform float windTime; uniform float windStrength; varying float bladeHeight;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nbladeHeight=uv.y;');shader.fragmentShader='varying float bladeHeight;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(.22,.31,.12),vec3(.91,1.04,.63),pow(bladeHeight,.65));');shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 grassWorld = instanceMatrix * vec4(position, 1.0);\ntransformed.x += sin(windTime * 1.7 + grassWorld.x * .25 + grassWorld.z * .19) * pow(uv.y, 2.0) * .13 * windStrength;');};
+const grassGeo=createGrassGeometry();
 const grassData=[];
-for(let i=0;i<240000;i++){const x=range(-GLADE_HALF+2,GLADE_HALF-2),z=range(-GLADE_HALF+2,GLADE_HALF-2);if(pathWidth(x,z)<2.4+random()*.9||onBuildingSite(x,z)||((x-POND.x)/POND.rx)**2+((z-POND.z)/POND.rz)**2<1.15)continue;const h=range(.35,1.2);grassData.push({x,y:.01,z,ry:range(0,Math.PI*2),sx:range(.7,1.8),sy:h,sz:1,color:new THREE.Color().setHSL(range(.18,.25),range(.21,.43),range(.22,.41))});}
-const grass=instances(grassGeo,grassMaterial,grassData,false,true);
-grass.count=Math.floor(grassData.length*qualityProfiles[currentQuality].grass);
+for(let i=0;i<300000;i++){const x=range(-GLADE_HALF+2,GLADE_HALF-2),z=range(-GLADE_HALF+2,GLADE_HALF-2);if(pathWidth(x,z)<2.4+random()*.9||onBuildingSite(x,z)||((x-POND.x)/POND.rx)**2+((z-POND.z)/POND.rz)**2<1.15)continue;const patch=.5+.5*Math.sin(x*.11+Math.sin(z*.08))*Math.cos(z*.13);if(random()>.56+patch*.43)continue;const h=range(.3,.82)*(1+patch*.4);grassData.push({x,y:.01,z,ry:range(0,Math.PI*2),sx:range(.7,1.8),sy:h,sz:1,color:new THREE.Color().setHSL(range(.18,.25),range(.23,.39),range(.24,.4))});}
+// Local grass tiles keep distant blades inexpensive without thinning the foreground.
+let grassFactor=qualityProfiles[currentQuality].grass;
+const grassPatches=[],grassBins=new Map();
+for(const blade of grassData){const tx=Math.floor(blade.x/32),tz=Math.floor(blade.z/32),key=tx+':'+tz;if(!grassBins.has(key))grassBins.set(key,{x:tx*32+16,z:tz*32+16,data:[]});grassBins.get(key).data.push(blade);}
+for(const tile of grassBins.values()){const mesh=instances(grassGeo,grassMaterial,tile.data,false,true);mesh.computeBoundingSphere();grassPatches.push(mesh);worldChunks.push({mesh,x:tile.x,z:tile.z,grassLOD:true,fullCount:tile.data.length});}
+const grass={get count(){return grassPatches.reduce((sum,m)=>sum+m.count,0);},set count(value){grassFactor=THREE.MathUtils.clamp(value/grassData.length,0,1);}};
 
-const barkMap=texture(256,(ctx,s)=>{ctx.fillStyle='#514d3b';ctx.fillRect(0,0,s,s);for(let i=0;i<1500;i++){ctx.strokeStyle=i%2?'#302f2366':'#82775a55';ctx.lineWidth=range(.5,3);const x=random()*s,y=random()*s;ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+8,y+16,x-8,y+25,x+range(-6,6),y+range(20,85));ctx.stroke();}},3);
+const barkMap=texture(512,(ctx,s)=>{ctx.fillStyle='#514d3b';ctx.fillRect(0,0,s,s);for(let i=0;i<6500;i++){ctx.strokeStyle=i%2?'#302f2366':'#82775a55';ctx.lineWidth=range(.5,3);const x=random()*s,y=random()*s;ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+8,y+16,x-8,y+25,x+range(-6,6),y+range(20,85));ctx.stroke();}},3);
 const bark=new THREE.MeshStandardMaterial({map:barkMap,bumpMap:barkMap,bumpScale:.2,roughness:1});
 const leafMap=texture(128,(ctx,s)=>{ctx.translate(64,64);for(let i=0;i<24;i++){ctx.save();ctx.rotate(random()*Math.PI*2);const y=range(0,40),r=range(7,17);ctx.beginPath();ctx.ellipse(range(-20,20),y,r,r*.45,range(-1,1),0,Math.PI*2);ctx.fillStyle=['#7b8b48','#9da565','#526e38','#63803d'][i%4];ctx.fill();ctx.restore();}});
 const foliage=new THREE.MeshStandardMaterial({map:leafMap,alphaTest:.45,roughness:.9,side:THREE.DoubleSide,color:'#a7b475'});
@@ -208,7 +195,7 @@ function tree(x,z,h){
 }
 for(const [x,z,h] of [[77,-70,19],[85,18,20],[-8,55,18]])tree(x,z,h);
 const forestPositions=[];
-for(let z=10;z<GLADE_HALF-5;z+=4.5)for(let x=-GLADE_HALF+5;x<-7;x+=4.5)forestPositions.push([x+range(-.8,.8),z+range(-.8,.8)]);
+for(let z=12;z<GLADE_HALF-7;z+=6.2)for(let x=-GLADE_HALF+5;x<-14;x+=6.2)forestPositions.push([x+range(-.8,.8),z+range(-.8,.8)]);
 for(const [x,z] of forestPositions){if(onBuildingSite(x,z)||pathWidth(x,z)<3.8||Math.hypot((x-POND.x)/POND.rx,(z-POND.z)/POND.rz)<1.25)continue;tree(x,z,range(21,32));}
 spatialInstances(new THREE.CylinderGeometry(.38,1,1,7),bark,branches);
 spatialInstances(new THREE.PlaneGeometry(1,1),foliage,leaves,true);
@@ -223,8 +210,9 @@ const rockMat=new THREE.MeshStandardMaterial({map:concreteMap,color:'#777d66',ro
 const rocks=[];for(let i=0;i<330;i++){const x=range(-GLADE_HALF+2,GLADE_HALF-2),z=range(-GLADE_HALF+2,GLADE_HALF-2);if(pathWidth(x,z)<2.7||onBuildingSite(x,z)||Math.hypot((x-POND.x)/POND.rx,(z-POND.z)/POND.rz)<1.08)continue;const r=range(.12,.8);rocks.push({x,y:r*.2,z,sx:r*1.3,sy:r*.7,sz:r,ry:random()*6,rx:random(),color:new THREE.Color().setHSL(.15,.1,range(.3,.55))});}instances(new THREE.DodecahedronGeometry(1,0),rockMat,rocks,true);
 
 // Timber shelters, corrugated roofs, supplies and a small campfire.
-const timber=new THREE.MeshStandardMaterial({map:barkMap,color:'#8b7753',roughness:.95});
-const roofMat=new THREE.MeshStandardMaterial({color:'#6a7162',roughness:.85,metalness:.25});
+const timber=surfaces.timber;
+const roofMap=texture(512,(ctx,n)=>{ctx.fillStyle='#6e7268';ctx.fillRect(0,0,n,n);for(let x=0;x<n;x++){const v=95+Math.sin(x*Math.PI/16)*22;ctx.fillStyle=`rgb(${v},${v+3},${v-3})`;ctx.fillRect(x,0,1,n);}for(let i=0;i<8000;i++){ctx.fillStyle=i%3?'#9d795429':'#29342935';ctx.fillRect(random()*n,random()*n,range(1,5),range(1,20));}},2);
+const roofMat=new THREE.MeshStandardMaterial({map:roofMap,bumpMap:roofMap,bumpScale:.11,color:'#a6a99d',roughness:.78,metalness:.38});
 const fireSite=settlement.find(s=>s.id==='fire'),firePos=new THREE.Vector3(fireSite.x,.3,fireSite.z);
 for(let i=0;i<13;i++){const a=i/13*Math.PI*2;const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.42,1),rockMat);rock.position.set(firePos.x+Math.cos(a)*1.4,.25,firePos.z+Math.sin(a)*1.4);rock.scale.y=.65;rock.castShadow=true;scene.add(rock);}
 for(let i=0;i<5;i++){const log=meshBox(firePos.x,.25,firePos.z,.25,.25,2.2,timber);log.rotation.y=i*1.1;}
@@ -253,7 +241,7 @@ const moteMap=texture(32,(ctx,s)=>{const g=ctx.createRadialGradient(16,16,0,16,1
 const motes=new THREE.Points(moteGeo,new THREE.PointsMaterial({color:'#f3edcd',size:.16,map:moteMap,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}));scene.add(motes);
 const birds=[];const birdGeo=new THREE.BufferGeometry();birdGeo.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,0,0,.15,.2,0,0,-.3,0,0,-.3,0,.15,.2,1,0,0],3));birdGeo.computeVertexNormals();for(let i=0;i<12;i++){const b=new THREE.Mesh(birdGeo,new THREE.MeshBasicMaterial({color:'#263831',side:THREE.DoubleSide}));scene.add(b);birds.push(b);}
 
-const architecture=buildArchitecture(scene,{box,timber,bark,concrete,darkConcrete,roofMat,rockMat,foliage,ivyMaterial,texture,range,random,addCollider,cells,mazeWalls:wallData,mazePlan,chunkRegistry:worldChunks,camera});
+const architecture=buildArchitecture(scene,{box,timber,bark,concrete,darkConcrete,roofMat,rockMat,foliage,ivyMaterial,texture,range,random,addCollider,cells,surfaces,windUniform,mazeWalls:wallData,mazePlan,chunkRegistry:worldChunks,camera});
 
 // Batch static architecture by material; static shadow maps are refreshed only on edits.
 scene.updateMatrixWorld(true);
@@ -372,6 +360,7 @@ function animate(now){
  architecture.update(elapsed,dt);
  immersion.update(elapsed,dt,mode,player,pauseMenu.isOpen);
  if(scene.fog){const density=immersion.fogDensity(mode);scene.fog.density=THREE.MathUtils.lerp(scene.fog.density,density,.1);}
+ surfaces.updateWetness(immersion.status.weatherState.rain);
  windUniform.value=elapsed;windStrength.value=immersion.status.weatherState.wind;waterUniform.value=elapsed;grade.uniforms.time.value=elapsed;
  motes.position.x=Math.sin(elapsed*.08)*2;motes.position.y=Math.sin(elapsed*.15)*.4;
  flames.forEach((f,i)=>{f.scale.set(.9+Math.sin(elapsed*5+i)*.2,.7+Math.sin(elapsed*8+i*1.9)*.35,1);f.rotation.y=elapsed*.4+i;});fireLight.intensity=12+Math.sin(elapsed*8)*2;
@@ -382,4 +371,4 @@ function animate(now){
 function startScene(){resize();updateWorldVisibility();drawMap();last=performance.now();requestAnimationFrame(animate);requestAnimationFrame(()=>{setTimeout(()=>{const loading=$('loading');if(!loading)return;loading.style.opacity='0';setTimeout(()=>loading.remove(),750);},250);});}
 renderer.compileAsync(scene,camera).catch(()=>renderer.compile(scene,camera)).then(startScene);
 // Read-only diagnostics for checking rendering and maze connectivity.
-window.__glade={get status(){return{mode,escaped:won,position:player.toArray(),playerHeight:PLAYER_HEIGHT,playerSceneHeight:PLAYER_SCENE_HEIGHT,playerRadius:PLAYER_RADIUS,eyeHeight:camera.position.y-exploration.floorHeight(player.x,player.z,player.y),walls:wallData.length,grass:grass.count,trees:forestStats.trees,renderDistance:qualityProfiles[currentQuality].distance,drawCalls:renderStats.calls,triangles:renderStats.triangles,fps:Math.round(1000/averageFrameMs),pixelRatio:renderer.getPixelRatio(),visibleChunks:worldChunks.filter(c=>c.mesh.visible).length,grounded:motion.state.grounded,feetY:motion.state.feetY,verticalSpeed:motion.state.verticalSpeed,immersion:immersion.status,menuOpen:pauseMenu.isOpen,quality:$('quality').value,worldSide:N*CELL,clearingSide:GLADE_HALF*2,sectorTour:exploration.tourState,sectorTeleport:exploration.teleportState,sectorPieces:architecture.sectorArchitecture.pieces,sectorBatches:architecture.sectorArchitecture.batches,buildings:architecture.constructionCounts,liftHeight:architecture.liftHeight,liftTarget:architecture.liftTarget,discovered:[...exploration.discovered]};},sectorMarkings:architecture.sectorArchitecture.markings,locations,maze:{cells,size:N,mid:MID,cellSize:CELL,clearingHalf:GLADE_HALF,routes:mazePlan.routes},navigation:{collides,floorHeight:(x,z,y)=>immersion.floorHeight(x,z)??exploration.floorHeight(x,z,y)}};
+window.__glade={get status(){return{mode,escaped:won,position:player.toArray(),playerHeight:PLAYER_HEIGHT,playerSceneHeight:PLAYER_SCENE_HEIGHT,playerRadius:PLAYER_RADIUS,eyeHeight:camera.position.y-exploration.floorHeight(player.x,player.z,player.y),walls:wallData.length,wallRelief:reliefData.length,farm:architecture.farm,grass:grass.count,trees:forestStats.trees,renderDistance:qualityProfiles[currentQuality].distance,drawCalls:renderStats.calls,triangles:renderStats.triangles,fps:Math.round(1000/averageFrameMs),pixelRatio:renderer.getPixelRatio(),visibleChunks:worldChunks.filter(c=>c.mesh.visible).length,grounded:motion.state.grounded,feetY:motion.state.feetY,verticalSpeed:motion.state.verticalSpeed,immersion:immersion.status,menuOpen:pauseMenu.isOpen,quality:$('quality').value,worldSide:N*CELL,clearingSide:GLADE_HALF*2,sectorTour:exploration.tourState,sectorTeleport:exploration.teleportState,sectorPieces:architecture.sectorArchitecture.pieces,sectorBatches:architecture.sectorArchitecture.batches,buildings:architecture.constructionCounts,liftHeight:architecture.liftHeight,liftTarget:architecture.liftTarget,discovered:[...exploration.discovered]};},sectorMarkings:architecture.sectorArchitecture.markings,locations,maze:{cells,size:N,mid:MID,cellSize:CELL,clearingHalf:GLADE_HALF,routes:mazePlan.routes},navigation:{collides,floorHeight:(x,z,y)=>immersion.floorHeight(x,z)??exploration.floorHeight(x,z,y)}};

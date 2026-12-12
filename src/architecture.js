@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { WORLD, PLAYER_SCENE_HEIGHT, BUILDING_SCALE_XZ, BUILDING_SCALE_Y, settlement } from './locations.js';
+import { buildFarm } from './farm.js';
 import { buildSectorArchitecture } from './sector-architecture.js';
 
 export function buildArchitecture(worldScene, kit) {
@@ -24,7 +25,8 @@ export function buildArchitecture(worldScene, kit) {
 
   const steel=new THREE.MeshStandardMaterial({color:'#48534b',metalness:.7,roughness:.55});
   const rust=new THREE.MeshStandardMaterial({color:'#725443',metalness:.45,roughness:.9});
-  const cloth=new THREE.MeshStandardMaterial({color:'#b9b490',roughness:1,side:THREE.DoubleSide});
+  const fabricMap=texture(256,(ctx,n)=>{ctx.fillStyle='#b0a98b';ctx.fillRect(0,0,n,n);for(let i=0;i<n;i+=3){ctx.strokeStyle=i%2?'#ded5b744':'#6b685544';ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,n);ctx.moveTo(0,i);ctx.lineTo(n,i);ctx.stroke();}},4);
+  const cloth=new THREE.MeshStandardMaterial({map:fabricMap,bumpMap:fabricMap,bumpScale:.018,color:'#c3bc9d',roughness:.95,side:THREE.DoubleSide});
   const whiteCloth=cloth.clone();whiteCloth.color.set('#c5c6ae');
   const darkSoil=new THREE.MeshStandardMaterial({color:'#453c2c',roughness:1});
   const cropMaterial=new THREE.MeshStandardMaterial({color:'#637e36',roughness:1});
@@ -135,9 +137,7 @@ export function buildArchitecture(worldScene, kit) {
 
   const garden=site('garden');constructionCounts.garden=1;
   fence(garden.x,garden.z,garden.w,garden.d,1.1);
-  for(let row=0;row<6;row++){const z=garden.z-10+row*4;block(garden.x,.14,z,28,.28,2.4,darkSoil);for(const zz of [-1.3,1.3])block(garden.x,.22,z+zz,28,.22,.14,timber);for(let col=0;col<18;col++){const x=garden.x-13+col*1.5;const a=random()*6.28;for(let l=0;l<4;l++){const leaf=new THREE.Mesh(new THREE.SphereGeometry(.38,5,4),cropMaterial);leaf.position.set(x+Math.cos(a+l)*.22,.5+random()*.3,z+Math.sin(a+l)*.25);leaf.scale.set(1,.45,.7);leaf.castShadow=true;scene.add(leaf);}if(row<2){cylinder(x,1.3,z,.035,.025,2.6,timber,5);for(let j=0;j<3;j++)block(x+.2,j*.5+.5,z,.5,.08,.3,cropMaterial);}}}
-  for(const x of [garden.x-14,garden.x+14])beam([x,.15,garden.z-12],[x,.15,garden.z+12],.075,steel);
-  sign('Hortas',garden.x,2,garden.z+garden.d/2+.1,6);
+  const farm=buildFarm(scene,{box,timber,soil:kit.surfaces.soil,texture,range,random,windUniform:kit.windUniform},garden);
 
   const pens=site('pens');constructionCounts.pens=1;fence(pens.x,pens.z,pens.w,pens.d,1.8);
   beam([pens.x,1,pens.z-pens.d/2],[pens.x,1,pens.z+pens.d/2],.1);roof(pens.x+9,pens.z-7,13,10,3.3,1.7);
@@ -162,16 +162,17 @@ export function buildArchitecture(worldScene, kit) {
   actions.set('maproom',{prompt:'E · Examinar a maquete',inspect:[maps.x+6,PLAYER_SCENE_HEIGHT,maps.z-4.5],lookAt:[maps.x,1.3,maps.z],message:'Aberturas registradas: 7 - 1 - 5 - 2 - 6 - 4 - 8 - 3. Use a ordem no painel da c?mara suspensa.'});
 
   const tower=site('tower');constructionCounts.tower=1;
-  for(const xx of [-4,4])for(const zz of [-4,4]){cylinder(tower.x+xx,11,tower.z+zz,.35,.22,22,bark);addCollider(tower.x+xx,tower.z+zz,.7,.7);}
-  for(const y of [4,10,16,21])for(const side of [-1,1]){beam([tower.x-4,y-3,tower.z+side*4],[tower.x+4,y+3,tower.z+side*4],.15);beam([tower.x+side*4,y-3,tower.z-4],[tower.x+side*4,y+3,tower.z+4],.15);}
-  for(let i=0;i<26;i++)block(tower.x-4.7+i*.36,21.1,tower.z, .32,.25,10);
-  for(const side of [-1,1]){beam([tower.x-5,22.5,tower.z+side*5],[tower.x+5,22.5,tower.z+side*5],.1);beam([tower.x+side*5,22.5,tower.z-5],[tower.x+side*5,22.5,tower.z+5],.1);}
-  roof(tower.x,tower.z,12,12,25,2.5);
-  for(const xx of [-.9,.9])beam([tower.x+xx,.1,tower.z+5],[tower.x+xx,21.1,tower.z+5],.1);
-  for(let i=0;i<52;i++)beam([tower.x-.9,.4+i*.4,tower.z+5],[tower.x+.9,.4+i*.4,tower.z+5],.07);
-  sign('Vigia',tower.x,4,tower.z+5.1,5);
-  upperFloors.push({minX:tower.x-5,maxX:tower.x+5,minZ:tower.z-5,maxZ:tower.z+5,height:21.3});
-  actions.set('tower',{prompt:'E · Subir na torre',destination:[tower.x,21.3+PLAYER_SCENE_HEIGHT,tower.z],return:[...tower.entry]});
+  const towerDeck=8.4,towerHalf=3.1;
+  for(const xx of [-towerHalf,towerHalf])for(const zz of [-towerHalf,towerHalf]){cylinder(tower.x+xx,towerDeck/2,tower.z+zz,.22,.16,towerDeck,bark);addCollider(tower.x+xx,tower.z+zz,.5,.5);}
+  for(const y of [2.5,5.2,7.8])for(const side of [-1,1]){beam([tower.x-towerHalf,y-1.2,tower.z+side*towerHalf],[tower.x+towerHalf,y+1.2,tower.z+side*towerHalf],.1);beam([tower.x+side*towerHalf,y-1.2,tower.z-towerHalf],[tower.x+side*towerHalf,y+1.2,tower.z+towerHalf],.1);}
+  for(let i=0;i<20;i++)block(tower.x-3.4+i*.36,towerDeck-.12,tower.z,.34,.24,7);
+  for(const side of [-1,1]){beam([tower.x-3.5,towerDeck+1.2,tower.z+side*3.5],[tower.x+3.5,towerDeck+1.2,tower.z+side*3.5],.085);beam([tower.x+side*3.5,towerDeck+1.2,tower.z-3.5],[tower.x+side*3.5,towerDeck+1.2,tower.z+3.5],.085);}
+  for(const xx of [-3.3,3.3])for(const zz of [-3.3,3.3])cylinder(tower.x+xx,towerDeck+1.4,tower.z+zz,.11,.09,2.8,bark);
+  roof(tower.x,tower.z,8,8,towerDeck+2.8,1.4);
+  for(const xx of [-.8,.8])beam([tower.x+xx,.1,tower.z+3.5],[tower.x+xx,towerDeck,tower.z+3.5],.09);
+  for(let i=0;i<38;i++)beam([tower.x-.8,.2+i*.22,tower.z+3.5],[tower.x+.8,.2+i*.22,tower.z+3.5],.06);
+  upperFloors.push({site:tower,minX:tower.x-3.5,maxX:tower.x+3.5,minZ:tower.z-3.5,maxZ:tower.z+3.5,height:towerDeck});
+  actions.set('tower',{at:[tower.x,tower.z+3.8],prompt:'E \u00b7 Subir no observatorio',destination:[tower.x,towerDeck+PLAYER_SCENE_HEIGHT,tower.z],return:[...tower.entry]});
 
   const slammer=site('slammer');constructionCounts.slammer=1;fence(slammer.x,slammer.z,slammer.w,slammer.d,2.7);
   for(const side of [-1,1])for(let i=0;i<18;i++){cylinder(slammer.x+side*4.5,1.4,slammer.z-4.5+i*.5,.09,.06,2.8,bark);if(Math.abs(-4.5+i*.5)>1.8)cylinder(slammer.x-4.5+i*.5,1.4,slammer.z+side*4.5,.09,.06,2.8,bark);}
@@ -198,7 +199,7 @@ export function buildArchitecture(worldScene, kit) {
   for(const c of ceilings){const center=c.site;c.x=scaledX(c.x,center);c.z=scaledZ(c.z,center);c.w*=sx;c.d*=sx;c.y*=sy;c.rise*=sy;delete c.site;}
   for(const b of beds){b.x=scaledX(b.x,b.site);b.z=scaledZ(b.z,b.site);delete b.site;}
   for(const floor of [...ramps,...upperFloors]){
-    const center=floor.height===21.3?tower:home;
+    const center=floor.site||home;delete floor.site;
     floor.minX=scaledX(floor.minX,center);floor.maxX=scaledX(floor.maxX,center);
     floor.minZ=scaledZ(floor.minZ,center);floor.maxZ=scaledZ(floor.maxZ,center);floor.height*=sy;
     if('fromZ' in floor){floor.fromZ=scaledZ(floor.fromZ,center);floor.toZ=scaledZ(floor.toZ,center);}
@@ -211,7 +212,7 @@ export function buildArchitecture(worldScene, kit) {
   Object.assign(constructionCounts,sectorArchitecture.counts);
 
   return {
-    ramps,upperFloors,ceilings,beds,actions,constructionCounts,sectorArchitecture,
+    ramps,upperFloors,ceilings,beds,actions,constructionCounts,sectorArchitecture,farm,
     get liftHeight(){return lift.position.y*sy;},
     get liftTarget(){return liftAction.target*sy;},
     update(time,dt){sectorArchitecture.update(time,dt);lift.position.y=THREE.MathUtils.lerp(lift.position.y,liftAction.target,1-Math.exp(-dt*3));},
