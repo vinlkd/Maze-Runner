@@ -1,13 +1,13 @@
-export const WORLD=Object.freeze({radius:805,size:161,cell:10,mid:80,clearMin:71,clearMax:89,clearingHalf:95,wallHeight:42,innerHalf:225,sectionBoundary:455});
+export const WORLD=Object.freeze({radius:805,size:161,cell:10,mid:80,clearMin:66,clearMax:94,clearingHalf:145,wallHeight:42,innerHalf:225,sectionBoundary:455});
 export const PLAYER_HEIGHT=2,PLAYER_SCENE_SCALE=2,PLAYER_SCENE_HEIGHT=4,PLAYER_RADIUS=.7;
 export const BUILDING_SCALE_XZ=1.08,BUILDING_SCALE_Y=2;
 export const SECTION_SEQUENCE=Object.freeze([7,1,5,2,6,4,8,3]);
-export const POND=Object.freeze({x:72,z:-8,rx:18,rz:26});
+export const POND=Object.freeze({x:109,z:-2,rx:24,rz:34});
 export const EXIT=Object.freeze({x:-730,z:0,rx:52,rz:45,platformRadius:25,portalX:-758,terminalX:-744,terminalZ:10,code:SECTION_SEQUENCE.join('')});
 export const BRIDGES=Object.freeze([{x:0,z:-380,axis:'z'},{x:380,z:0,axis:'x'},{x:0,z:380,axis:'z'},{x:-380,z:0,axis:'x'}]);
 const site=(id,name,x,z,w,d,entry,quadrant,kind=name)=>({id,name,x,z,w,d,entry,quadrant,kind,radius:Math.hypot(w,d)*.55});
 export const settlement=[
- site('lake','Lago',72,-8,36,52,[72,23],'NE','Margens rasas e mergulho'),
+ site('lake','Lago',109,-2,48,68,[109,38],'NE','Margens rasas e mergulho'),
  site('box','A Caixa',0,0,13,13,[0,12],null,'Elevador central'),
  site('homestead','Sede',-51,-54,32,24,[-51,-36],'NW','Conselho e alojamento principal'),
  site('kitchen','Cozinha',-23,-31,22,16,[-23,-19],'NW'),
@@ -16,15 +16,17 @@ export const settlement=[
  site('medical','Enfermaria',-22,-69,19,15,[-22,-57],'NW'),
  site('workshop','Oficina',-52,-83,23,18,[-52,-70],'NW'),
  site('storage','Depósito',-20,-87,22,15,[-20,-75],'NW'),
- site('garden','Plantação',39,-52,60,44,[39,-25],'NE','Canteiros e irrigação'),
+ site('garden','Plantação',64,-76,80,62,[64,-39],'NE','Canteiros e irrigação'),
  site('pens','Currais',49,47,40,32,[49,68],'SE'),
  site('barn','Celeiro e matadouro',57,80,36,18,[57,65],'SE','Celeiro, bancadas e armazenamento'),
  site('maproom','Sala dos Mapas',-57,72,21,17,[-57,59],'SW','Maquete escondida no bosque'),
- site('tower','Torre de vigia',-86,-86,11,11,[-86,-75],'NW'),
+ site('tower','Observat\u00f3rio',18,-16,8,8,[18,-9],null,'Vigia pr\u00f3xima ao centro'),
  site('fire','Fogueira',17,22,12,12,[7,22],'SE'),
  site('grove','Bosque e cemitério',-60,38,40,30,[-36,38],'SW','Floresta densa e memorial'),
  site('slammer','O Xadrez',24,76,9,9,[24,67],'SE'),
 ];
+// Spread the settlement into the larger square without shrinking the player.
+for(const s of settlement){if(['homestead','kitchen','dining','dorms','medical','workshop','storage','pens','barn','maproom','grove','slammer'].includes(s.id)){s.x=Math.round(s.x*1.22);s.z=Math.round(s.z*1.22);s.entry=s.entry.map(v=>Math.round(v*1.22));}}
 export function sectorNumberAt(x,z){return Math.round(((Math.atan2(x,-z)+Math.PI*2)%(Math.PI*2))/(Math.PI/4))%8+1;}
 export function regionAt(x,z){if(Math.max(Math.abs(x),Math.abs(z))<WORLD.clearingHalf)return 'glade';const r=Math.hypot(x,z);return r<WORLD.innerHalf?'inner':r<WORLD.sectionBoundary?'middle':'outer';}
 export function wallThicknessAt(x,z){return regionAt(x,z)==='inner'?4:regionAt(x,z)==='middle'?2:1.2;}
@@ -51,11 +53,12 @@ for(const s of sectors){s.w=s.bounds.maxX-s.bounds.minX;s.d=s.bounds.maxZ-s.boun
 export const sectorSites=sectors.flatMap(s=>s.sites);
 export const locations=[...settlement,...sectors,...sectorSites];
 export const trails=[
- [[0,-95],[0,-16],[13,-12],[13,16],[0,28],[0,95]],
- [[-95,0],[-18,0],[-16,-13],[13,-13],[27,0],[95,0]],
- [[-86,-75],[-52,-70],[-51,-36],[-23,-19],[-18,0],[-35,3],[-49,-18]],
- [[-22,-57],[-23,-19]],[[0,-16],[39,-25],[74,-30]],
- [[0,28],[24,67],[49,68],[57,65]],
+ [[0,-145],[0,-16],[13,-12],[13,16],[0,28],[0,145]],
+ [[-145,0],[-18,0],[-16,-13],[13,-13],[27,0],[145,0]],
+ [[-63,-85],[-62,-44],[-28,-23],[-18,0],[-43,4],[-60,-22]],
+ [[-27,-70],[-28,-23]],[[0,-16],[64,-39],[107,-45]],
+ [[0,28],[29,82],[60,83],[70,79]],
+ [[13,-12],[18,-9]],
 ];
 export function distanceToTrail(x,z){let nearest=Infinity;for(const trail of trails)for(let i=1;i<trail.length;i++){const [ax,az]=trail[i-1],[bx,bz]=trail[i],dx=bx-ax,dz=bz-az;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));nearest=Math.min(nearest,Math.hypot(x-ax-t*dx,z-az-t*dz));}return nearest;}
 export function onBuildingSite(x,z){return settlement.some(s=>s.id!=='grove'&&s.id!=='lake'&&Math.abs(x-s.x)<s.w*BUILDING_SCALE_XZ/2+1.5&&Math.abs(z-s.z)<s.d*BUILDING_SCALE_XZ/2+1.5);}

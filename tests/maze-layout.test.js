@@ -7,9 +7,9 @@ import {setMazeEdge,sectionForDay} from '../src/maze-dynamics.js';
 function reachable(cells,N,M){const seen=new Set([M*N+M]),q=[M*N+M],dirs=[[0,-1],[1,0],[0,1],[-1,0]];for(let i=0;i<q.length;i++){const at=q[i],x=at%N,z=Math.floor(at/N);dirs.forEach(([dx,dz],d)=>{const nx=x+dx,nz=z+dz,next=nz*N+nx;if(nx>=0&&nx<N&&nz>=0&&nz<N&&!cells[at].walls[d]&&!seen.has(next)){seen.add(next);q.push(next);}});}return seen;}
 
 test('scale, quadrants and corridor clearances follow the new specification',()=>{
- assert.equal(WORLD.clearingHalf*2,190);assert.equal((WORLD.clearMax-WORLD.clearMin+1)*WORLD.cell,190);assert.ok(WORLD.wallHeight>=30&&WORLD.wallHeight<=45);
- assert.equal(WORLD.cell-wallThicknessAt(120,0),6);assert.equal(WORLD.cell-wallThicknessAt(300,0),8);assert.equal(WORLD.cell-wallThicknessAt(600,0),8.8);
- for(const s of settlement){assert.ok(Math.abs(s.x)+s.w/2<=95,s.id);assert.ok(Math.abs(s.z)+s.d/2<=95,s.id);if(s.quadrant==='NW')assert.ok(s.x<0&&s.z<0,s.id);if(s.quadrant==='NE')assert.ok(s.x>0&&s.z<0,s.id);if(s.quadrant==='SW')assert.ok(s.x<0&&s.z>0,s.id);if(s.quadrant==='SE')assert.ok(s.x>0&&s.z>0,s.id);}
+ assert.equal(WORLD.clearingHalf*2,290);assert.equal((WORLD.clearMax-WORLD.clearMin+1)*WORLD.cell,290);assert.ok(WORLD.wallHeight>=30&&WORLD.wallHeight<=45);
+ assert.equal(WORLD.cell-wallThicknessAt(190,0),6);assert.equal(WORLD.cell-wallThicknessAt(300,0),8);assert.equal(WORLD.cell-wallThicknessAt(600,0),8.8);
+ for(const s of settlement){assert.ok(Math.abs(s.x)+s.w/2<=WORLD.clearingHalf,s.id);assert.ok(Math.abs(s.z)+s.d/2<=WORLD.clearingHalf,s.id);if(s.quadrant==='NW')assert.ok(s.x<0&&s.z<0,s.id);if(s.quadrant==='NE')assert.ok(s.x>0&&s.z<0,s.id);if(s.quadrant==='SW')assert.ok(s.x<0&&s.z>0,s.id);if(s.quadrant==='SE')assert.ok(s.x>0&&s.z>0,s.id);}
  assert.deepEqual([settlement.find(s=>s.id==='box').x,settlement.find(s=>s.id==='box').z],[0,0]);
 });
 
@@ -45,4 +45,4 @@ test('intermediate galleries have more loops than the dense inner ring',()=>{
  assert.ok(closed.inner/total.inner>closed.middle/total.middle);
 });
 
- test('circular footprint keeps the square clearing and excludes the corners',()=>{const m=generateMaze();for(let z=0;z<WORLD.size;z++)for(let x=0;x<WORLD.size;x++){const wx=(x-WORLD.mid)*WORLD.cell,wz=(z-WORLD.mid)*WORLD.cell;assert.equal(m.modules[z*WORLD.size+x]!==-2,Math.hypot(wx,wz)<=WORLD.radius-5);if(Math.abs(wx)<95&&Math.abs(wz)<95)assert.equal(m.modules[z*WORLD.size+x],-1);}});
+ test('circular footprint keeps the square clearing and excludes the corners',()=>{const m=generateMaze();for(let z=0;z<WORLD.size;z++)for(let x=0;x<WORLD.size;x++){const wx=(x-WORLD.mid)*WORLD.cell,wz=(z-WORLD.mid)*WORLD.cell;assert.equal(m.modules[z*WORLD.size+x]!==-2,Math.hypot(wx,wz)<=WORLD.radius-5);if(Math.abs(wx)<WORLD.clearingHalf&&Math.abs(wz)<WORLD.clearingHalf)assert.equal(m.modules[z*WORLD.size+x],-1);}});

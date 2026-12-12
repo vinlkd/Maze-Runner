@@ -31,8 +31,8 @@ export function generateMaze(seed=83731){
   routes.push({points:orthogonal,width:width*CELL,sector,kind});
  }
  clearCells(MIN,MIN,MAX,MAX);
- for(const r of [150,330])avenue(Array.from({length:65},(_,i)=>[Math.round(Math.sin(i*Math.PI/32)*r/10)*10,Math.round(-Math.cos(i*Math.PI/32)*r/10)*10]),1,0,r===150?'inner-ring':'middle-ring');
- for(const [x,z] of [[0,-1],[1,0],[0,1],[-1,0]])avenue([[x*100,z*100],[x*150,z*150],[x*330,z*330]],1,0,'radial');
+ for(const r of [215,330])avenue(Array.from({length:65},(_,i)=>[Math.round(Math.sin(i*Math.PI/32)*r/10)*10,Math.round(-Math.cos(i*Math.PI/32)*r/10)*10]),1,0,r===215?'inner-ring':'middle-ring');
+ for(const [x,z] of [[0,-1],[1,0],[0,1],[-1,0]])avenue([[x*150,z*150],[x*215,z*215],[x*330,z*330]],1,0,'radial');
  for(const sector of sectors){
   for(const site of sector.sites){const hx=(site.w/CELL-1)/2,hz=(site.d/CELL-1)/2,cx=grid(site.x),cz=grid(site.z);clearCells(cx-hx,cz-hz,cx+hx,cz+hz);}
   const [gx,gz]=sector.gate.inner;avenue([[Math.sign(gx)*330,Math.sign(gz)*330],[gx,gz]],1,0,'gate-approach');
@@ -51,5 +51,5 @@ export function generateMaze(seed=83731){
  for(let p=0;p<queue.length;p++){const at=queue[p],x=at%N,z=Math.floor(at/N);dirs.forEach(([dx,dz],d)=>{const nx=x+dx,nz=z+dz;if(nx<0||nz<0||nx>=N||nz>=N)return;const next=index(nx,nz);if(!visited[next]&&!cells[at].walls[d]){visited[next]=1;queue.push(next);}});}
  const activeCount=Array.from(modules).filter(m=>m!==-2).length;
  if(queue.length!==activeCount)throw Error(`Disconnected maze: ${queue.length}/${N*N}`);
- return {cells,routes,activeCount,reachable:queue.length,sites:sectorSites,modules,sectionGates:sectors.map(s=>s.gate),rings:{inner:[95,225],middle:[225,455],outer:[455,N*CELL/2]}};
+ return {cells,routes,activeCount,reachable:queue.length,sites:sectorSites,modules,sectionGates:sectors.map(s=>s.gate),rings:{inner:[WORLD.clearingHalf,225],middle:[225,455],outer:[455,N*CELL/2]}};
 }

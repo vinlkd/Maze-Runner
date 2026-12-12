@@ -48,7 +48,7 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
     if(getMode()!=='walk'){$('interaction').hidden=true;return;}
     const safe=Math.abs(player.x)<GLADE_HALF&&Math.abs(player.z)<GLADE_HALF,near=nearestLocation(player.x,player.z),district=safe?null:sectors[sectorNumberAt(player.x,player.z)-1];
     if(district)activeSector=district.number;
-    if(!isWon()){$('zone-name').textContent=near?numbered(near):safe?'A clareira':numbered(district);$('zone-description').textContent=near?.kind||(safe?'Zona segura · Clareira de 190 m':district.kind);}
+    if(!isWon()){$('zone-name').textContent=near?numbered(near):safe?'A clareira':numbered(district);$('zone-description').textContent=near?.kind||(safe?'Zona segura · Clareira de 290 m':district.kind);}
     if(near&&!discovered.has(near.id)){discovered.add(near.id);const mark=document.querySelector(`[data-destination="${near.id}"] .visited-mark`);if(mark)mark.textContent='✓';if(near.sectorNumber){const n=near.sectorNumber,progress=document.querySelector(`[data-sector-progress="${n}"]`);if(progress)progress.textContent=sectors[n-1].sites.filter(p=>discovered.has(p.id)).length+'/6';}}
     interactionLocation=locations.find(loc=>{const a=architecture.actions.get(loc.id);if(!a)return false;const at=a.at||[loc.x,loc.z];return Math.hypot(at[0]-player.x,at[1]-player.z)<(a.at?6:loc.radius+2);})||null;
     sleepBed=getNight()?architecture.beds.find(b=>Math.hypot(b.x-player.x,b.z-player.z)<4.8&&Math.abs(player.y-PLAYER_SCENE_HEIGHT)<1):null;
@@ -64,7 +64,7 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
   function closeAtlas(){$('atlas').hidden=true;$('atlas-toggle').setAttribute('aria-expanded','false');}
   function stopSectorTour(){tourActive=false;$('sector-tour-panel').hidden=true;$('sector-tour-toggle').classList.remove('active');$('sector-tour-toggle').setAttribute('aria-pressed','false');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===getMode()));}
   function stopSectorTeleport(){const wasActive=teleportActive;teleportActive=false;keys.clear();$('sector-teleport-panel').hidden=true;$('sector-teleport-toggle').classList.remove('active');$('sector-teleport-toggle').setAttribute('aria-pressed','false');document.body.classList.remove('teleporting');if(wasActive)document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===getMode()));if(wasActive&&getMode()==='walk')$('control-hint').textContent='WASD para mover · Shift para correr · Clique no cenário para olhar';}
-  function resetTour(){stopSectorTour();stopSectorTeleport();inspecting=false;document.body.classList.remove('touring');closeAtlas();$('zone-name').textContent='A clareira';$('zone-description').textContent='Zona segura · Clareira de 190 m';}
+  function resetTour(){stopSectorTour();stopSectorTeleport();inspecting=false;document.body.classList.remove('touring');closeAtlas();$('zone-name').textContent='A clareira';$('zone-description').textContent='Zona segura · Clareira de 290 m';}
   function travelTo(loc,fromTour=false,fromTeleport=false){
     if(!fromTour)stopSectorTour();
     if(!fromTeleport)stopSectorTeleport();
