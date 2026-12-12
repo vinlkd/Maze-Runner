@@ -1,0 +1,142 @@
+[
+  {
+    "asset": "concrete_wall_003",
+    "map": "color",
+    "file": "concrete_wall_003-color.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_003/concrete_wall_003_diff_2k.jpg",
+    "bytes": 1083378
+  },
+  {
+    "asset": "concrete_wall_003",
+    "map": "normal",
+    "file": "concrete_wall_003-normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_003/concrete_wall_003_nor_gl_1k.jpg",
+    "bytes": 228062
+  },
+  {
+    "asset": "concrete_wall_003",
+    "map": "roughness",
+    "file": "concrete_wall_003-roughness.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_003/concrete_wall_003_rough_1k.jpg",
+    "bytes": 258206
+  },
+  {
+    "asset": "concrete_wall_003",
+    "map": "ao",
+    "file": "concrete_wall_003-ao.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_003/concrete_wall_003_ao_1k.jpg",
+    "bytes": 120058
+  },
+  {
+    "asset": "brown_mud_02",
+    "map": "color",
+    "file": "brown_mud_02-color.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_02/brown_mud_02_diff_2k.jpg",
+    "bytes": 2163682
+  },
+  {
+    "asset": "brown_mud_02",
+    "map": "normal",
+    "file": "brown_mud_02-normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_02/brown_mud_02_nor_gl_1k.jpg",
+    "bytes": 1397011
+  },
+  {
+    "asset": "brown_mud_02",
+    "map": "roughness",
+    "file": "brown_mud_02-roughness.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_02/brown_mud_02_rough_1k.jpg",
+    "bytes": 422119
+  },
+  {
+    "asset": "brown_mud_02",
+    "map": "ao",
+    "file": "brown_mud_02-ao.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_02/brown_mud_02_ao_1k.jpg",
+    "bytes": 457983
+  },
+  {
+    "asset": "forest_ground_04",
+    "map": "color",
+    "file": "forest_ground_04-color.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_diff_2k.jpg",
+    "bytes": 4529321
+  },
+  {
+    "asset": "forest_ground_04",
+    "map": "normal",
+    "file": "forest_ground_04-normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_ground_04/forest_ground_04_nor_gl_1k.jpg",
+    "bytes": 1326812
+  },
+  {
+    "asset": "forest_ground_04",
+    "map": "roughness",
+    "file": "forest_ground_04-roughness.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_ground_04/forest_ground_04_rough_1k.jpg",
+    "bytes": 627507
+  },
+  {
+    "asset": "forest_ground_04",
+    "map": "ao",
+    "file": "forest_ground_04-ao.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_ground_04/forest_ground_04_ao_1k.jpg",
+    "bytes": 831864
+  },
+  {
+    "asset": "weathered_brown_planks",
+    "map": "color",
+    "file": "weathered_brown_planks-color.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/weathered_brown_planks/weathered_brown_planks_diff_2k.jpg",
+    "bytes": 911358
+  },
+  {
+    "asset": "weathered_brown_planks",
+    "map": "normal",
+    "file": "weathered_brown_planks-normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+    "bytes": 223250
+  },
+  {
+    "asset": "weathered_brown_planks",
+    "map": "roughness",
+    "file": "weathered_brown_planks-roughness.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_rough_1k.jpg",
+    "bytes": 234672
+  },
+  {
+    "asset": "weathered_brown_planks",
+    "map": "ao",
+    "file": "weathered_brown_planks-ao.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_ao_1k.jpg",
+    "bytes": 137846
+  },
+  {
+    "asset": "grass_path_2",
+    "map": "color",
+    "file": "grass_path_2-color.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/grass_path_2/grass_path_2_diff_2k.jpg",
+    "bytes": 2788295
+  },
+  {
+    "asset": "grass_path_2",
+    "map": "normal",
+    "file": "grass_path_2-normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_path_2/grass_path_2_nor_gl_1k.jpg",
+    "bytes": 831959
+  },
+  {
+    "asset": "grass_path_2",
+    "map": "roughness",
+    "file": "grass_path_2-roughness.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_path_2/grass_path_2_rough_1k.jpg",
+    "bytes": 335245
+  },
+  {
+    "asset": "grass_path_2",
+    "map": "ao",
+    "file": "grass_path_2-ao.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_path_2/grass_path_2_ao_1k.jpg",
+    "bytes": 386167
+  }
+]
