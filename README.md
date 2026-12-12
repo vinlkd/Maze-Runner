@@ -25,11 +25,19 @@ Abra o endereço mostrado pelo Vite. `npm run preview` serve o build de produç�
 
 ## Organização do mundo
 
-O grid tem 161 × 161 células de 10 m, com 1.610 m de lado. A Clareira mede 190 × 190 m; seus muros têm aproximadamente 42 m e as quatro portas deslizam horizontalmente. A Caixa ocupa o centro. O jogador tem altura de 4 unidades. As constru??es t?m altura duplicada, casas mais largas e camas e m?veis ampliados para acompanhar essa escala. A sede e os alojamentos ficam no noroeste, a plantação no nordeste, o bosque/cemitério e a Sala dos Mapas no sudoeste, e os currais e celeiro no sudeste.
+O labirinto circular tem raio de 805 m, dentro de um grid de 161 × 161 células de 10 m. A Clareira mede 290 × 290 m; seus muros têm aproximadamente 42 m e as quatro portas deslizam horizontalmente. A Caixa ocupa o centro. O jogador tem altura de 4 unidades. As construções têm altura duplicada, casas mais largas e camas e móveis ampliados para acompanhar essa escala. A sede e os alojamentos ficam no noroeste, a plantação no nordeste, o bosque/cemitério e a Sala dos Mapas no sudoeste, e os currais e celeiro no sudeste.
 
 O anel interno possui corredores de aproximadamente 6 m, muita hera e poucas conexões extras. O anel intermediário tem corredores de 8 m, mais interseções, pontes sobre canais e blocos que deslizam à noite. Nos módulos externos, os corredores comuns têm cerca de 8,8 m. Galerias e câmaras são mais largas.
 
 As oito seções externas compartilham uma linguagem de concreto brutalista. Variam em topologia, cobertura vegetal, poças e aberturas zenitais. Cada uma possui sua própria câmara de origem e patrulha de Verdugos articulados.
+
+## Acabamento visual
+
+Os muros combinam placas de concreto em relevo com juntas, manchas de umidade e textura com escala em metros. O concreto, a madeira e os diferentes tipos de solo usam mapas de cor, normal, rugosidade e oclusão. As texturas estão incluídas no projeto e não precisam de uma conexão com servidores externos durante o jogo. Fontes e licença CC0: [Poly Haven](https://polyhaven.com/license); lista em [public/textures/SOURCES.md](public/textures/SOURCES.md).
+
+A plantação tem nove canteiros elevados com milho, tomates tutorados, repolhos e cenouras, sulcos de drenagem, mangueiras de gotejamento e cobertura de palha. A grama tem folhas curvas, variação de densidade e movimento ao vento. A quantidade de geometria diminui com a distância. O bosque tem uma cobertura de solo diferente da parte aberta da Clareira.
+
+O observatório ocupa uma área de 8 × 8 unidades perto do centro, com plataforma a 16,8 unidades do solo. A altura do jogador continua em 4 unidades. Os materiais escurecem e ficam menos ásperos conforme a chuva aumenta.
 
 ## Ciclo diário
 
