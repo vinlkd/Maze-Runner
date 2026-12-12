@@ -51,12 +51,12 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
     if(!isWon()){$('zone-name').textContent=near?numbered(near):safe?'A clareira':numbered(district);$('zone-description').textContent=near?.kind||(safe?'Zona segura · Clareira de 190 m':district.kind);}
     if(near&&!discovered.has(near.id)){discovered.add(near.id);const mark=document.querySelector(`[data-destination="${near.id}"] .visited-mark`);if(mark)mark.textContent='✓';if(near.sectorNumber){const n=near.sectorNumber,progress=document.querySelector(`[data-sector-progress="${n}"]`);if(progress)progress.textContent=sectors[n-1].sites.filter(p=>discovered.has(p.id)).length+'/6';}}
     interactionLocation=locations.find(loc=>{const a=architecture.actions.get(loc.id);if(!a)return false;const at=a.at||[loc.x,loc.z];return Math.hypot(at[0]-player.x,at[1]-player.z)<(a.at?6:loc.radius+2);})||null;
-    sleepBed=getNight()?architecture.beds.find(b=>Math.hypot(b.x-player.x,b.z-player.z)<2.8&&Math.abs(player.y-PLAYER_SCENE_HEIGHT)<1):null;
+    sleepBed=getNight()?architecture.beds.find(b=>Math.hypot(b.x-player.x,b.z-player.z)<4.8&&Math.abs(player.y-PLAYER_SCENE_HEIGHT)<1):null;
     if(sleepBed){$('interaction').hidden=false;$('interaction').textContent='E \u00b7 Dormir at\u00e9 o amanhecer';return;}
     $('interaction').hidden=!interactionLocation;if(interactionLocation){const a=architecture.actions.get(interactionLocation.id);$('interaction').textContent=interactionLocation.id==='tower'&&player.y>10?'E · Descer da torre':inspecting?'E · Encerrar inspeção':a.prompt;}
   }
   function interact(){
-    if(getMode()!=='walk')return;if(getNight()&&sleepBed&&Math.hypot(sleepBed.x-player.x,sleepBed.z-player.z)<2.8){sleep();sleepBed=null;updateLocation();return;}if(!interactionLocation)return;const id=interactionLocation.id,a=architecture.actions.get(id);
+    if(getMode()!=='walk')return;if(getNight()&&sleepBed&&Math.hypot(sleepBed.x-player.x,sleepBed.z-player.z)<4.8){sleep();sleepBed=null;updateLocation();return;}if(!interactionLocation)return;const id=interactionLocation.id,a=architecture.actions.get(id);
     if(a.destination){if(player.y>10)player.set(a.return[0],PLAYER_SCENE_HEIGHT,a.return[1]);else player.set(...a.destination);camera.position.copy(player);renderer.shadowMap.needsUpdate=true;}
     else if(a.inspect){inspecting=!inspecting;player.set(...a.inspect);camera.position.copy(player);camera.position.y+=inspecting?1.1:0;const look=new THREE.Vector3(...a.lookAt).sub(camera.position),yaw=Math.atan2(-look.x,-look.z),pitch=Math.atan2(look.y,Math.hypot(look.x,look.z));camera.rotation.set(pitch,yaw,0,'YXZ');window.dispatchEvent(new CustomEvent('glade:heading',{detail:{yaw,pitch}}));if(inspecting)toast(a.message);}
     else{const message=architecture.interact(id);if(message)toast(message);}if(a.destination||a.inspect)window.dispatchEvent(new Event('glade:relocate'));updateLocation();

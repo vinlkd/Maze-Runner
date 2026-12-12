@@ -1,11 +1,27 @@
 import * as THREE from 'three';
-import { WORLD, PLAYER_SCENE_HEIGHT, settlement } from './locations.js';
+import { WORLD, PLAYER_SCENE_HEIGHT, BUILDING_SCALE_XZ, BUILDING_SCALE_Y, settlement } from './locations.js';
 import { buildSectorArchitecture } from './sector-architecture.js';
 
-export function buildArchitecture(scene, kit) {
-  const { box, timber, bark, concrete, darkConcrete, roofMat, rockMat, foliage, texture, range, random, addCollider } = kit;
+export function buildArchitecture(worldScene, kit) {
+  const { box, timber, bark, concrete, darkConcrete, roofMat, rockMat, foliage, texture, range, random } = kit;
   const ramps=[], upperFloors=[], ceilings=[],beds=[],actions=new Map();
-  const site=id=>settlement.find(s=>s.id===id);
+  let activeSite=null;
+  const buildingGroups=new Map(),sx=BUILDING_SCALE_XZ,sy=BUILDING_SCALE_Y;
+  const site=id=>{activeSite=settlement.find(s=>s.id===id);return activeSite;};
+  const scene={add(object){
+    if(!buildingGroups.has(activeSite.id)){
+      const group=new THREE.Group();
+      // Transform around each building center, preserving the settlement layout.
+      group.matrix.makeTranslation(activeSite.x,0,activeSite.z);
+      group.matrix.multiply(new THREE.Matrix4().makeScale(sx,sy,sx));
+      group.matrix.multiply(new THREE.Matrix4().makeTranslation(-activeSite.x,0,-activeSite.z));
+      group.matrixAutoUpdate=false;worldScene.add(group);buildingGroups.set(activeSite.id,group);
+    }
+    buildingGroups.get(activeSite.id).add(object);
+  }};
+  const scaledX=(x,site)=>site.x+(x-site.x)*sx,scaledZ=(z,site)=>site.z+(z-site.z)*sx;
+  function addCollider(x,z,w,d,minY=0,maxY=Infinity){kit.addCollider(scaledX(x,activeSite),scaledZ(z,activeSite),w*sx,d*sx,minY*sy,maxY*sy);}
+
   const steel=new THREE.MeshStandardMaterial({color:'#48534b',metalness:.7,roughness:.55});
   const rust=new THREE.MeshStandardMaterial({color:'#725443',metalness:.45,roughness:.9});
   const cloth=new THREE.MeshStandardMaterial({color:'#b9b490',roughness:1,side:THREE.DoubleSide});
@@ -22,7 +38,7 @@ export function buildArchitecture(scene, kit) {
   function beam(a,b,r=.13,mat=timber){const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),v=vb.clone().sub(va);const m=cylinder(0,0,0,r,r*.85,v.length(),mat,8);m.position.copy(va).add(vb).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());return m;}
   function sign(){ /* Locations are named only in the pause menu. */ }
   function roof(x,z,w,d,eave,rise,mat=thatch){
-    ceilings.push({x,z,w,d,y:eave,rise});
+    ceilings.push({x,z,w,d,y:eave,rise,site:activeSite});
     for(const side of [-1,1]){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([0,eave+rise,-d/2,side*w/2,eave,-d/2,0,eave+rise,d/2,side*w/2,eave,d/2],3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));g.setIndex(side===1?[0,2,1,1,2,3]:[0,1,2,1,3,2]);g.computeVertexNormals();const m=new THREE.Mesh(g,mat);m.position.set(x,0,z);m.castShadow=m.receiveShadow=true;scene.add(m);}
     beam([x,eave+rise,z-d/2-.3],[x,eave+rise,z+d/2+.3],.22);
     for(const zz of [z-d/2+.6,z+d/2-.6])for(const side of [-1,1])beam([x,eave+rise-.2,zz],[x+side*w/2,eave-.2,zz],.16);
@@ -43,11 +59,17 @@ export function buildArchitecture(scene, kit) {
     const lantern=cylinder(x+2.5,2.5,z+front*(d/2+.6),.18,.18,.5,steel,8);block(lantern.position.x,2.5,lantern.position.z,.23,.32,.23,amber);
     return s;
   }
-  function table(x,z,w=5,d=1.8,y=1.05){block(x,y,z,w,.16,d);for(const xx of [x-w*.39,x+w*.39])for(const zz of [z-d*.32,z+d*.32])block(xx,y*.5,zz,.15,y,.15);addCollider(x,z,w,d,0,y+.08);}
-  function bench(x,z,w=4.5){block(x,.6,z,w,.2,.58);for(const xx of [x-w*.38,x+w*.38])block(xx,.3,z,.15,.6,.5);}
+  function table(x,z,w=5,d=1.8,y=1.05){w*=1.4;d*=1.4;block(x,y,z,w,.16,d);for(const xx of [x-w*.39,x+w*.39])for(const zz of [z-d*.32,z+d*.32])block(xx,y*.5,zz,.15,y,.15);addCollider(x,z,w,d,0,y+.08);}
+  function bench(x,z,w=4.5){w*=1.4;block(x,.6,z,w,.2,1.16);for(const xx of [x-w*.38,x+w*.38])block(xx,.3,z,.15,.6,.5);}
   function crate(x,z,size=1.3,y=0){block(x,y+size/2,z,size,size,size,timber);for(const zz of [-1,1]){block(x,y+.15,z+zz*size*.505,size,.12,.05,darkConcrete);block(x,y+size-.15,z+zz*size*.505,size,.12,.05,darkConcrete);for(const xx of [-1,1])block(x+xx*size*.39,y+size/2,z+zz*size*.505,.12,size,.06);}}
   function barrel(x,z,y=0){const b=cylinder(x,y+.65,z,.48,.44,1.3,timber,12);for(const yy of [.2,1.05]){const ring=new THREE.Mesh(new THREE.TorusGeometry(.485,.045,4,12),steel);ring.rotation.x=Math.PI/2;ring.position.set(x,y+yy,z);scene.add(ring);}return b;}
-  function bed(x,z){beds.push({x,z});block(x,.53,z,1.3,.14,2.7);block(x,.76,z,1.25,.3,2.6,whiteCloth);block(x,.95,z-.85,1,.15,.55,cloth);block(x,.96,z+.35,1.27,.08,1.55,cloth);for(const xx of [-.5,.5])for(const zz of [-1.1,1.1])block(x+xx,.25,z+zz,.13,.5,.13);addCollider(x,z,1.4,2.8,0,1.1);}
+  function bed(x,z){
+    beds.push({x,z,site:activeSite});
+    block(x,.53,z,2.6,.14,5.4);block(x,.76,z,2.5,.3,5.2,whiteCloth);
+    block(x,.95,z-1.7,2,.15,1.1,cloth);block(x,.96,z+.7,2.54,.08,3.1,cloth);
+    for(const xx of [-1,1])for(const zz of [-2.2,2.2])block(x+xx,.25,z+zz,.26,.5,.26);
+    addCollider(x,z,2.8,5.6,0,1.1);
+  }
   function fence(x,z,w,d,h=1.6,mat=timber,gate=true){
     for(const side of [-1,1])for(let i=0;i<=Math.ceil(w/2.6);i++){const xx=x-w/2+i*w/Math.ceil(w/2.6);cylinder(xx,h/2,z+side*d/2,.12,.09,h,mat);}
     for(const side of [-1,1])for(let i=0;i<=Math.ceil(d/2.6);i++){const zz=z-d/2+i*d/Math.ceil(d/2.6);cylinder(x+side*w/2,h/2,zz,.12,.09,h,mat);}
@@ -58,7 +80,7 @@ export function buildArchitecture(scene, kit) {
   // The Homestead: a large handmade hall with an accessible upper gallery.
   const home=shell('homestead',{h:9.8});
   block(home.x,5.6,home.z,home.w-.4,.32,home.d-.5);
-  ceilings.push({x:home.x,z:home.z,w:home.w-.4,d:home.d-.5,y:5.44,rise:0});
+  ceilings.push({site:home,x:home.x,z:home.z,w:home.w-.4,d:home.d-.5,y:5.44,rise:0});
   block(home.x,5.6,home.z+home.d/2+2,home.w+1,.28,4);
   for(let x=home.x-home.w/2;x<=home.x+home.w/2;x+=2)block(x,6.35,home.z+home.d/2+4,.12,1.5,.12);
   beam([home.x-home.w/2,7.1,home.z+home.d/2+4],[home.x+home.w/2,7.1,home.z+home.d/2+4],.1);
@@ -91,13 +113,13 @@ export function buildArchitecture(scene, kit) {
     const x=dorm.x+dx,z=dorm.z+dz;
     for(const xx of [-w/2,w/2])for(const zz of [-d/2,d/2])cylinder(x+xx,2.3,z+zz,.16,.12,4.6,bark);
     roof(x,z,w+2,d+2,4.6,2.6,mat);for(const xx of [-w/2,w/2]){block(x+xx,1.3,z,.17,2.6,d);addCollider(x+xx,z,.2,d);}block(x,1.8,z-d/2,w,3.6,.16);addCollider(x,z-d/2,w,.2);
-    for(const xx of [-3,3]){bed(x+xx,z-1.5);bed(x+xx,z+2.5);}sign('Alojamento',x,3.8,z+d/2+.1,5);
+    for(const xx of [-3,3]){bed(x+xx,z-3);bed(x+xx,z+3);}sign('Alojamento',x,3.8,z+d/2+.1,5);
     // Sagging cloth hammocks hanging between two posts.
     for(const side of [-1,1]){const hx=x+side*3;const shape=new THREE.PlaneGeometry(1.3,4,5,12);const p=shape.attributes.position;for(let i=0;i<p.count;i++){const yy=p.getY(i);p.setZ(i,-Math.cos(yy/4*Math.PI)*.6);}shape.computeVertexNormals();const hammock=new THREE.Mesh(shape,cloth);hammock.rotation.x=-Math.PI/2;hammock.position.set(hx,2.6,z);hammock.castShadow=true;scene.add(hammock);}
   }
 
   const medical=shell('medical',{h:4.8,mat:roofMat});
-  for(const dx of [-6,-2,2,6])bed(medical.x+dx,medical.z-2);
+  for(const dx of [-7,-2.4,2.4,7])bed(medical.x+dx,medical.z-2);
   block(medical.x-6,1.6,medical.z-6,3,3.2,.8,whiteCloth,true);table(medical.x+4,medical.z+3,5,1.3);
   const medSign=sign('+',medical.x,4,medical.z+medical.d/2+.3,3,0,'#48604b');
 
@@ -172,14 +194,26 @@ export function buildArchitecture(scene, kit) {
   sign('WCKD · Caixa de suprimentos',0,.8,6.7,10);
   const liftAction={prompt:'E · Acionar a Caixa',target:0};actions.set('box',liftAction);
 
-  const sectorArchitecture=buildSectorArchitecture(scene,kit);
+  // Keep collision surfaces and interaction positions aligned with scaled geometry.
+  for(const c of ceilings){const center=c.site;c.x=scaledX(c.x,center);c.z=scaledZ(c.z,center);c.w*=sx;c.d*=sx;c.y*=sy;c.rise*=sy;delete c.site;}
+  for(const b of beds){b.x=scaledX(b.x,b.site);b.z=scaledZ(b.z,b.site);delete b.site;}
+  for(const floor of [...ramps,...upperFloors]){
+    const center=floor.height===21.3?tower:home;
+    floor.minX=scaledX(floor.minX,center);floor.maxX=scaledX(floor.maxX,center);
+    floor.minZ=scaledZ(floor.minZ,center);floor.maxZ=scaledZ(floor.maxZ,center);floor.height*=sy;
+    if('fromZ' in floor){floor.fromZ=scaledZ(floor.fromZ,center);floor.toZ=scaledZ(floor.toZ,center);}
+  }
+  for(const [id,action] of actions){const center=settlement.find(s=>s.id===id);
+    for(const key of ['inspect','destination','lookAt'])if(action[key]){const p=action[key];p[0]=scaledX(p[0],center);p[2]=scaledZ(p[2],center);p[1]=key==='lookAt'?p[1]*sy:(p[1]-PLAYER_SCENE_HEIGHT)*sy+PLAYER_SCENE_HEIGHT;}
+  }
+  const sectorArchitecture=buildSectorArchitecture(worldScene,kit);
   for(const [id,action]of sectorArchitecture.actions)actions.set(id,action);
   Object.assign(constructionCounts,sectorArchitecture.counts);
 
   return {
     ramps,upperFloors,ceilings,beds,actions,constructionCounts,sectorArchitecture,
-    get liftHeight(){return lift.position.y;},
-    get liftTarget(){return liftAction.target;},
+    get liftHeight(){return lift.position.y*sy;},
+    get liftTarget(){return liftAction.target*sy;},
     update(time,dt){sectorArchitecture.update(time,dt);lift.position.y=THREE.MathUtils.lerp(lift.position.y,liftAction.target,1-Math.exp(-dt*3));},
     interact(id){if(id==='box'){liftAction.target=liftAction.target>0?0:2.4;return liftAction.target>0?'A Caixa está subindo com os suprimentos.':'A Caixa está descendo.';}return sectorArchitecture.interact(id)||actions.get(id)?.message;},
   };

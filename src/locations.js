@@ -1,5 +1,6 @@
 export const WORLD=Object.freeze({radius:805,size:161,cell:10,mid:80,clearMin:71,clearMax:89,clearingHalf:95,wallHeight:42,innerHalf:225,sectionBoundary:455});
-export const PLAYER_HEIGHT=2,PLAYER_SCENE_SCALE=1,PLAYER_SCENE_HEIGHT=2,PLAYER_RADIUS=.7;
+export const PLAYER_HEIGHT=2,PLAYER_SCENE_SCALE=2,PLAYER_SCENE_HEIGHT=4,PLAYER_RADIUS=.7;
+export const BUILDING_SCALE_XZ=1.08,BUILDING_SCALE_Y=2;
 export const SECTION_SEQUENCE=Object.freeze([7,1,5,2,6,4,8,3]);
 export const POND=Object.freeze({x:72,z:-8,rx:18,rz:26});
 export const EXIT=Object.freeze({x:-730,z:0,rx:52,rz:45,platformRadius:25,portalX:-758,terminalX:-744,terminalZ:10,code:SECTION_SEQUENCE.join('')});
@@ -57,4 +58,4 @@ export const trails=[
  [[0,28],[24,67],[49,68],[57,65]],
 ];
 export function distanceToTrail(x,z){let nearest=Infinity;for(const trail of trails)for(let i=1;i<trail.length;i++){const [ax,az]=trail[i-1],[bx,bz]=trail[i],dx=bx-ax,dz=bz-az;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));nearest=Math.min(nearest,Math.hypot(x-ax-t*dx,z-az-t*dz));}return nearest;}
-export function onBuildingSite(x,z){return settlement.some(s=>s.id!=='grove'&&s.id!=='lake'&&Math.abs(x-s.x)<s.w/2+1.5&&Math.abs(z-s.z)<s.d/2+1.5);}
+export function onBuildingSite(x,z){return settlement.some(s=>s.id!=='grove'&&s.id!=='lake'&&Math.abs(x-s.x)<s.w*BUILDING_SCALE_XZ/2+1.5&&Math.abs(z-s.z)<s.d*BUILDING_SCALE_XZ/2+1.5);}
