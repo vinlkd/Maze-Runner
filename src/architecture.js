@@ -164,7 +164,7 @@ export function buildArchitecture(worldScene, kit) {
   const tower=site('tower');constructionCounts.tower=1;
   const towerDeck=8.4,towerHalf=3.1;
   for(const xx of [-towerHalf,towerHalf])for(const zz of [-towerHalf,towerHalf]){cylinder(tower.x+xx,towerDeck/2,tower.z+zz,.22,.16,towerDeck,bark);addCollider(tower.x+xx,tower.z+zz,.5,.5);}
-  for(const y of [2.5,5.2,7.8])for(const side of [-1,1]){beam([tower.x-towerHalf,y-1.2,tower.z+side*towerHalf],[tower.x+towerHalf,y+1.2,tower.z+side*towerHalf],.1);beam([tower.x+side*towerHalf,y-1.2,tower.z-towerHalf],[tower.x+side*towerHalf,y+1.2,tower.z+towerHalf],.1);}
+  for(const y of [2.5,5.2,7])for(const side of [-1,1]){beam([tower.x-towerHalf,y-1.2,tower.z+side*towerHalf],[tower.x+towerHalf,y+1.2,tower.z+side*towerHalf],.1);beam([tower.x+side*towerHalf,y-1.2,tower.z-towerHalf],[tower.x+side*towerHalf,y+1.2,tower.z+towerHalf],.1);}
   for(let i=0;i<20;i++)block(tower.x-3.4+i*.36,towerDeck-.12,tower.z,.34,.24,7);
   for(const side of [-1,1]){beam([tower.x-3.5,towerDeck+1.2,tower.z+side*3.5],[tower.x+3.5,towerDeck+1.2,tower.z+side*3.5],.085);beam([tower.x+side*3.5,towerDeck+1.2,tower.z-3.5],[tower.x+side*3.5,towerDeck+1.2,tower.z+3.5],.085);}
   for(const xx of [-3.3,3.3])for(const zz of [-3.3,3.3])cylinder(tower.x+xx,towerDeck+1.4,tower.z+zz,.11,.09,2.8,bark);
