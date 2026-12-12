@@ -142,6 +142,7 @@ const index=(x,z)=>z*N+x;
 const colliders=[],colliderGrid=new Map(),worldChunks=[],wallData=[],trimData=[],pillarData=[],ivyData=[];
 function addCollider(x,z,w,d,minY=0,maxY=Infinity){const c={minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY,maxY};colliders.push(c);for(let gx=Math.floor((c.minX-.75)/32);gx<=Math.floor((c.maxX+.75)/32);gx++)for(let gz=Math.floor((c.minZ-.75)/32);gz<=Math.floor((c.maxZ+.75)/32);gz++){const key=gx+':'+gz;if(!colliderGrid.has(key))colliderGrid.set(key,[]);colliderGrid.get(key).push(c);}}
 function wall(x,z,horizontal){
+ if(Math.hypot(x,z)>WORLD.radius)return;
  if(Math.hypot((x-EXIT.x)/EXIT.rx,(z-EXIT.z)/EXIT.rz)<1.03)return;
  const h=WORLD.wallHeight+range(-.4,.5),thickness=wallThicknessAt(x,z),w=horizontal?CELL+thickness:thickness,d=horizontal?thickness:CELL+thickness;
  wallData.push({x,y:h/2,z,sx:w,sy:h,sz:d,color:'#c6c8c1'});addCollider(x,z,w,d);
@@ -153,7 +154,9 @@ function wall(x,z,horizontal){
   ivyData.push({x:x+(horizontal?range(-CELL*.35,CELL*.35):side*offset),y:range(7,29),z:z+(horizontal?side*offset:range(-CELL*.35,CELL*.35)),angle:horizontal?(side<0?Math.PI:0):(side<0?-Math.PI/2:Math.PI/2),scale:range(3,7)});
  }
 }
-for(let z=0;z<N;z++)for(let x=0;x<N;x++){const cx=(x-MID)*CELL,cz=(z-MID)*CELL;const c=cells[index(x,z)];if(c.walls[0])wall(cx,cz-CELL/2,true);if(c.walls[3])wall(cx-CELL/2,cz,false);if(x===N-1&&c.walls[1])wall(cx+CELL/2,cz,false);if(z===N-1&&c.walls[2])wall(cx,cz+CELL/2,true);}
+for(let z=0;z<N;z++)for(let x=0;x<N;x++){const cx=(x-MID)*CELL,cz=(z-MID)*CELL;if(mazePlan.modules[index(x,z)]===-2)continue;const c=cells[index(x,z)];if(c.walls[0])wall(cx,cz-CELL/2,true);if(c.walls[3])wall(cx-CELL/2,cz,false);if(x===N-1&&c.walls[1])wall(cx+CELL/2,cz,false);if(z===N-1&&c.walls[2])wall(cx,cz+CELL/2,true);}
+// Continuous circular outer enclosure; movement uses the matching radial boundary.
+for(let i=0;i<512;i++){const angle=(i+.5)*Math.PI*2/512;wallData.push({x:Math.sin(angle)*WORLD.radius,y:WORLD.wallHeight/2,z:Math.cos(angle)*WORLD.radius,sx:WORLD.radius*Math.PI*2/512+.1,sy:WORLD.wallHeight,sz:2,ry:angle,color:'#c6c8c1'});}
 const dummy=new THREE.Object3D();
 function instances(geo,mat,data,cast=true,receive=true){const mesh=new THREE.InstancedMesh(geo,mat,data.length);data.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx||0,p.ry||0,p.rz||0);if(p.quaternion)dummy.quaternion.copy(p.quaternion);dummy.scale.set(p.sx??1,p.sy??1,p.sz??1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(p.color)mesh.setColorAt(i,new THREE.Color(p.color));});mesh.castShadow=cast;mesh.receiveShadow=receive;scene.add(mesh);return mesh;}
 function spatialInstances(geo,mat,data,foliageLOD=false){const bins=new Map();for(const p of data){const x=Math.floor(p.x/128),z=Math.floor(p.z/128),key=x+':'+z;if(!bins.has(key))bins.set(key,{x:x*128+64,z:z*128+64,data:[]});bins.get(key).data.push(p);}for(const b of bins.values()){if(foliageLOD)for(let i=b.data.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[b.data[i],b.data[j]]=[b.data[j],b.data[i]];}const mesh=instances(geo,mat,b.data);mesh.computeBoundingSphere();worldChunks.push({mesh,x:b.x,z:b.z,foliageLOD,fullCount:b.data.length});}}
@@ -250,7 +253,7 @@ const moteMap=texture(32,(ctx,s)=>{const g=ctx.createRadialGradient(16,16,0,16,1
 const motes=new THREE.Points(moteGeo,new THREE.PointsMaterial({color:'#f3edcd',size:.16,map:moteMap,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}));scene.add(motes);
 const birds=[];const birdGeo=new THREE.BufferGeometry();birdGeo.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,0,0,.15,.2,0,0,-.3,0,0,-.3,0,.15,.2,1,0,0],3));birdGeo.computeVertexNormals();for(let i=0;i<12;i++){const b=new THREE.Mesh(birdGeo,new THREE.MeshBasicMaterial({color:'#263831',side:THREE.DoubleSide}));scene.add(b);birds.push(b);}
 
-const architecture=buildArchitecture(scene,{box,timber,bark,concrete,darkConcrete,roofMat,rockMat,foliage,ivyMaterial,texture,range,random,addCollider,cells,mazePlan,chunkRegistry:worldChunks,camera});
+const architecture=buildArchitecture(scene,{box,timber,bark,concrete,darkConcrete,roofMat,rockMat,foliage,ivyMaterial,texture,range,random,addCollider,cells,mazeWalls:wallData,mazePlan,chunkRegistry:worldChunks,camera});
 
 // Batch static architecture by material; static shadow maps are refreshed only on edits.
 scene.updateMatrixWorld(true);
@@ -272,7 +275,7 @@ let mode='walk',effects=true,elapsed=0,last=performance.now(),frame=0,won=false;
 let yaw=0,pitch=0,locked=false,walkingTime=0;
 const keys=new Set(),player=new THREE.Vector3(0,PLAYER_SCENE_HEIGHT,27),motion=createPlayerMotion();
 const minimap=$('minimap'),mapCtx=minimap.getContext('2d');
-const exploration=setupExploration({camera,player,orbit,architecture,cells,keys,renderer,getMode:()=>mode,isWon:()=>won,toast,toggleMap,focusShadows,mazePlan,setView,getActiveSection:()=>immersion.status.activeSection});
+const exploration=setupExploration({camera,player,orbit,architecture,cells,keys,renderer,getMode:()=>mode,isWon:()=>won,toast,toggleMap,focusShadows,mazePlan,setView,getNight:()=>immersion.status.night,sleep:()=>{immersion.advanceDay();toast("Voc\u00ea dormiu at\u00e9 o amanhecer.");},getActiveSection:()=>immersion.status.activeSection});
 function drawMap(){exploration.drawMap();}
 window.addEventListener('glade:heading',e=>{yaw=e.detail.yaw;pitch=e.detail.pitch;});
 
@@ -299,7 +302,7 @@ window.addEventListener('keydown',e=>{
  keys.add(e.code);if(!e.repeat&&e.code==='KeyM')toggleMap();if(!e.repeat&&e.code==='KeyE'&&!immersion.interact(player,mode))exploration.interact();if(!e.repeat&&e.code==='KeyV')setView(['cinema','walk','aerial'][(['cinema','walk','aerial'].indexOf(mode)+1)%3]);
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-function collides(x,z,feetY=motion.state.feetY){const r=PLAYER_RADIUS;return (colliderGrid.get(Math.floor(x/32)+':'+Math.floor(z/32))||[]).some(c=>x+r>c.minX&&x-r<c.maxX&&z+r>c.minZ&&z-r<c.maxZ&&feetY<c.maxY-.02&&feetY+PLAYER_SCENE_HEIGHT>c.minY+.02)||immersion.collides(x,z,feetY,PLAYER_RADIUS,PLAYER_SCENE_HEIGHT);}
+function collides(x,z,feetY=motion.state.feetY){const r=PLAYER_RADIUS;return (mode!=='control'&&Math.hypot(x,z)>WORLD.radius-PLAYER_RADIUS)|| (colliderGrid.get(Math.floor(x/32)+':'+Math.floor(z/32))||[]).some(c=>x+r>c.minX&&x-r<c.maxX&&z+r>c.minZ&&z-r<c.maxZ&&feetY<c.maxY-.02&&feetY+PLAYER_SCENE_HEIGHT>c.minY+.02)||immersion.collides(x,z,feetY,PLAYER_RADIUS,PLAYER_SCENE_HEIGHT);}
 let joyX=0,joyY=0,touchLook=null;
 const joystick=$('joystick'),knob=$('joystick-knob');
 joystick.addEventListener('pointerdown',e=>{joystick.setPointerCapture(e.pointerId);moveJoystick(e);});

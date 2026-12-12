@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { WORLD, PLAYER_SCENE_HEIGHT, settlement, sectors, locations, sectorNumberAt } from './locations.js';
 const $=id=>document.getElementById(id);
 
-export function setupExploration({camera,player,orbit,architecture,cells,keys,renderer,getMode,isWon,toast,toggleMap,focusShadows,mazePlan,setView,getActiveSection=()=>7}){
+export function setupExploration({camera,player,orbit,architecture,cells,keys,renderer,getMode,isWon,toast,toggleMap,focusShadows,mazePlan,setView,getNight=()=>false,sleep=()=>{},getActiveSection=()=>7}){
   const {size:N,cell:CELL,mid:MID,clearingHalf:GLADE_HALF}=WORLD,HALF=N*CELL/2;
   const minimap=$('minimap'),ctx=minimap.getContext('2d'),discovered=new Set(),markers=[],mapCache=new Map();
-  let interactionLocation=null,inspecting=false,mapMode='global',activeSector=1,tourActive=false,tourIndex=0,tourZone=-1,teleportActive=false,teleportIndex=0;
+  let sleepBed=null,interactionLocation=null,inspecting=false,mapMode='global',activeSector=1,tourActive=false,tourIndex=0,tourZone=-1,teleportActive=false,teleportIndex=0;
   const numbered=loc=>(loc.number||loc.sectorNumber)?`Setor ${String(loc.number||loc.sectorNumber).padStart(2,'0')} · ${loc.name}`:loc.name;
   function view(){if(mapMode==='global')return {key:'global',minX:-HALF,minZ:-HALF,span:HALF*2};const s=sectors[activeSector-1],b=s.bounds,span=Math.max(s.w,s.d)+64;return {key:s.id,minX:(b.minX+b.maxX-span)/2,minZ:(b.minZ+b.maxZ-span)/2,span};}
   window.addEventListener('glade:maze-change',()=>mapCache.clear());
@@ -14,12 +14,12 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
     const c=document.createElement('canvas');c.width=c.height=460;const b=c.getContext('2d'),k=426/v.span,toX=x=>17+(x-v.minX)*k,toZ=z=>17+(z-v.minZ)*k;
     b.fillStyle='#15241f';b.fillRect(0,0,460,460);
     for(let z=0;z<N;z++)for(let x=0;x<N;x++){
-      const wx=(x-MID)*CELL,wz=(z-MID)*CELL,xx=toX(wx-CELL/2),zz=toZ(wz-CELL/2),step=CELL*k;if(xx<-step||xx>460||zz<-step||zz>460)continue;
+      const wx=(x-MID)*CELL,wz=(z-MID)*CELL;if(mazePlan.modules[z*N+x]===-2)continue;const xx=toX(wx-CELL/2),zz=toZ(wz-CELL/2),step=CELL*k;if(xx<-step||xx>460||zz<-step||zz>460)continue;
       const glade=Math.abs(wx)<GLADE_HALF&&Math.abs(wz)<GLADE_HALF,number=sectorNumberAt(wx,wz);b.fillStyle=glade?'#5c74412d':sectors[number-1].color+(mapMode==='global'?'16':number===activeSector?'28':'0c');b.fillRect(xx,zz,step+.3,step+.3);
     }
     b.strokeStyle='#89987488';b.lineWidth=mapMode==='global'?.65:1;b.beginPath();
     for(let z=0;z<N;z++)for(let x=0;x<N;x++){
-      const cell=cells[z*N+x],xx=toX((x-MID)*CELL-CELL/2),zz=toZ((z-MID)*CELL-CELL/2),step=CELL*k;if(xx<-step||xx>460||zz<-step||zz>460)continue;
+      if(mazePlan.modules[z*N+x]===-2)continue;const cell=cells[z*N+x],xx=toX((x-MID)*CELL-CELL/2),zz=toZ((z-MID)*CELL-CELL/2),step=CELL*k;if(xx<-step||xx>460||zz<-step||zz>460)continue;
       if(cell.walls[0]){b.moveTo(xx,zz);b.lineTo(xx+step,zz);}if(cell.walls[3]){b.moveTo(xx,zz);b.lineTo(xx,zz+step);}if(x===N-1&&cell.walls[1]){b.moveTo(xx+step,zz);b.lineTo(xx+step,zz+step);}if(z===N-1&&cell.walls[2]){b.moveTo(xx,zz+step);b.lineTo(xx+step,zz+step);}
     }b.stroke();
     b.strokeStyle='#c8dba844';b.lineWidth=mapMode==='global'?.9:1.8;
@@ -51,10 +51,12 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
     if(!isWon()){$('zone-name').textContent=near?numbered(near):safe?'A clareira':numbered(district);$('zone-description').textContent=near?.kind||(safe?'Zona segura · Clareira de 190 m':district.kind);}
     if(near&&!discovered.has(near.id)){discovered.add(near.id);const mark=document.querySelector(`[data-destination="${near.id}"] .visited-mark`);if(mark)mark.textContent='✓';if(near.sectorNumber){const n=near.sectorNumber,progress=document.querySelector(`[data-sector-progress="${n}"]`);if(progress)progress.textContent=sectors[n-1].sites.filter(p=>discovered.has(p.id)).length+'/6';}}
     interactionLocation=locations.find(loc=>{const a=architecture.actions.get(loc.id);if(!a)return false;const at=a.at||[loc.x,loc.z];return Math.hypot(at[0]-player.x,at[1]-player.z)<(a.at?6:loc.radius+2);})||null;
+    sleepBed=getNight()?architecture.beds.find(b=>Math.hypot(b.x-player.x,b.z-player.z)<2.8&&Math.abs(player.y-PLAYER_SCENE_HEIGHT)<1):null;
+    if(sleepBed){$('interaction').hidden=false;$('interaction').textContent='E \u00b7 Dormir at\u00e9 o amanhecer';return;}
     $('interaction').hidden=!interactionLocation;if(interactionLocation){const a=architecture.actions.get(interactionLocation.id);$('interaction').textContent=interactionLocation.id==='tower'&&player.y>10?'E · Descer da torre':inspecting?'E · Encerrar inspeção':a.prompt;}
   }
   function interact(){
-    if(getMode()!=='walk'||!interactionLocation)return;const id=interactionLocation.id,a=architecture.actions.get(id);
+    if(getMode()!=='walk')return;if(getNight()&&sleepBed&&Math.hypot(sleepBed.x-player.x,sleepBed.z-player.z)<2.8){sleep();sleepBed=null;updateLocation();return;}if(!interactionLocation)return;const id=interactionLocation.id,a=architecture.actions.get(id);
     if(a.destination){if(player.y>10)player.set(a.return[0],PLAYER_SCENE_HEIGHT,a.return[1]);else player.set(...a.destination);camera.position.copy(player);renderer.shadowMap.needsUpdate=true;}
     else if(a.inspect){inspecting=!inspecting;player.set(...a.inspect);camera.position.copy(player);camera.position.y+=inspecting?1.1:0;const look=new THREE.Vector3(...a.lookAt).sub(camera.position),yaw=Math.atan2(-look.x,-look.z),pitch=Math.atan2(look.y,Math.hypot(look.x,look.z));camera.rotation.set(pitch,yaw,0,'YXZ');window.dispatchEvent(new CustomEvent('glade:heading',{detail:{yaw,pitch}}));if(inspecting)toast(a.message);}
     else{const message=architecture.interact(id);if(message)toast(message);}if(a.destination||a.inspect)window.dispatchEvent(new Event('glade:relocate'));updateLocation();

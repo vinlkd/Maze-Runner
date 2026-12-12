@@ -1,5 +1,5 @@
-export const WORLD=Object.freeze({size:161,cell:10,mid:80,clearMin:71,clearMax:89,clearingHalf:95,wallHeight:42,innerHalf:225,sectionBoundary:455});
-export const PLAYER_HEIGHT=2,PLAYER_SCENE_SCALE=2,PLAYER_SCENE_HEIGHT=4,PLAYER_RADIUS=.7;
+export const WORLD=Object.freeze({radius:805,size:161,cell:10,mid:80,clearMin:71,clearMax:89,clearingHalf:95,wallHeight:42,innerHalf:225,sectionBoundary:455});
+export const PLAYER_HEIGHT=2,PLAYER_SCENE_SCALE=1,PLAYER_SCENE_HEIGHT=2,PLAYER_RADIUS=.7;
 export const SECTION_SEQUENCE=Object.freeze([7,1,5,2,6,4,8,3]);
 export const POND=Object.freeze({x:72,z:-8,rx:18,rz:26});
 export const EXIT=Object.freeze({x:-730,z:0,rx:52,rz:45,platformRadius:25,portalX:-758,terminalX:-744,terminalZ:10,code:SECTION_SEQUENCE.join('')});
@@ -18,20 +18,20 @@ export const settlement=[
  site('garden','Plantação',39,-52,60,44,[39,-25],'NE','Canteiros e irrigação'),
  site('pens','Currais',49,47,40,32,[49,68],'SE'),
  site('barn','Celeiro e matadouro',57,80,36,18,[57,65],'SE','Celeiro, bancadas e armazenamento'),
- site('maproom','Sala dos Mapas',-57,72,21,17,[-57,85],'SW','Maquete escondida no bosque'),
+ site('maproom','Sala dos Mapas',-57,72,21,17,[-57,59],'SW','Maquete escondida no bosque'),
  site('tower','Torre de vigia',-86,-86,11,11,[-86,-75],'NW'),
  site('fire','Fogueira',17,22,12,12,[7,22],'SE'),
  site('grove','Bosque e cemitério',-60,38,40,30,[-36,38],'SW','Floresta densa e memorial'),
  site('slammer','O Xadrez',24,76,9,9,[24,67],'SE'),
 ];
 export function sectorNumberAt(x,z){return Math.round(((Math.atan2(x,-z)+Math.PI*2)%(Math.PI*2))/(Math.PI/4))%8+1;}
-export function regionAt(x,z){const r=Math.max(Math.abs(x),Math.abs(z));return r<WORLD.clearingHalf?'glade':r<WORLD.innerHalf?'inner':r<WORLD.sectionBoundary?'middle':'outer';}
+export function regionAt(x,z){if(Math.max(Math.abs(x),Math.abs(z))<WORLD.clearingHalf)return 'glade';const r=Math.hypot(x,z);return r<WORLD.innerHalf?'inner':r<WORLD.sectionBoundary?'middle':'outer';}
 export function wallThicknessAt(x,z){return regionAt(x,z)==='inner'?4:regionAt(x,z)==='middle'?2:1.2;}
-export function moduleAt(x,z){return regionAt(x,z)==='glade'?-1:regionAt(x,z)==='outer'?sectorNumberAt(x,z):0;}
-const gateSpecs=[[0,-450,0],[450,-450,1],[450,0,1],[450,450,1],[0,450,2],[-450,450,3],[-450,0,3],[-450,-450,3]];
+export function moduleAt(x,z){if(Math.hypot(x,z)>WORLD.radius-5)return -2;return regionAt(x,z)==='glade'?-1:regionAt(x,z)==='outer'?sectorNumberAt(x,z):0;}
+const gateSpecs=[[0,-450,0],[320,-320,1],[450,0,1],[320,320,1],[0,450,2],[-320,320,3],[-450,0,3],[-320,-320,3]];
 const palette=['#a3b0a0','#aaa99d','#a7a59d','#9fa997','#a1aaa7','#ada99e','#a5a5a2','#a2a6a1'];
 export const sectors=gateSpecs.map(([gx,gz,direction],i)=>{
- const number=i+1,angle=i*Math.PI/4,sin=Math.sin(angle),cos=Math.cos(angle),normalizer=Math.max(Math.abs(sin),Math.abs(cos)),dx=sin/normalizer,dz=-cos/normalizer;
+ const number=i+1,angle=i*Math.PI/4,sin=Math.sin(angle),cos=Math.cos(angle),normalizer=Math.max(Math.abs(sin),Math.abs(cos)),dx=sin,dz=-cos;
  const [ex,ez]=[[0,-1],[1,0],[0,1],[-1,0]][direction];
  const gate={number,x:gx+ex*5,z:gz+ez*5,inner:[gx,gz],outer:[gx+ex*10,gz+ez*10],direction,col:WORLD.mid+gx/10,row:WORLD.mid+gz/10,horizontal:direction%2===0};
  const labels=number===7?['Portão da Seção 7','Ninho dos Verdugos','Aproximação do abismo','Corredor de lâminas','Câmara suspensa','Portal industrial']:['Portão da seção','Câmara de origem','Galeria de patrulha','Blocos de contenção','Pátio zenital','Borda do Penhasco'];
@@ -55,7 +55,6 @@ export const trails=[
  [[-86,-75],[-52,-70],[-51,-36],[-23,-19],[-18,0],[-35,3],[-49,-18]],
  [[-22,-57],[-23,-19]],[[0,-16],[39,-25],[74,-30]],
  [[0,28],[24,67],[49,68],[57,65]],
- [[-18,0],[-25,20],[-36,38],[-34,65],[-57,85]],
 ];
 export function distanceToTrail(x,z){let nearest=Infinity;for(const trail of trails)for(let i=1;i<trail.length;i++){const [ax,az]=trail[i-1],[bx,bz]=trail[i],dx=bx-ax,dz=bz-az;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));nearest=Math.min(nearest,Math.hypot(x-ax-t*dx,z-az-t*dz));}return nearest;}
 export function onBuildingSite(x,z){return settlement.some(s=>s.id!=='grove'&&s.id!=='lake'&&Math.abs(x-s.x)<s.w/2+1.5&&Math.abs(z-s.z)<s.d/2+1.5);}

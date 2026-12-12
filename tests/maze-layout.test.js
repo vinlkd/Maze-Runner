@@ -1,4 +1,4 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import {WORLD,sectors,sectorSites,settlement,sectorNumberAt,wallThicknessAt,regionAt} from '../src/locations.js';
 import {generateMaze} from '../src/maze-layout.js';
@@ -20,7 +20,7 @@ test('all eight radial modules have six destinations and a nest beyond their gat
 
 for(const seed of [83731,17,99])test(`maze ${seed}: reciprocal walls, closed exterior, four central gates and eight module gates`,()=>{
  const maze=generateMaze(seed),{cells,modules}=maze,{size:N,mid:M,clearMin:MIN,clearMax:MAX}=WORLD;
- assert.equal(maze.reachable,N*N);let moduleEdges=0;
+ assert.equal(maze.reachable,maze.activeCount);assert.ok(maze.activeCount<N*N);let moduleEdges=0;
  for(let z=0;z<N;z++)for(let x=0;x<N;x++){
   const at=z*N+x,c=cells[at];if(x<N-1){assert.equal(c.walls[1],cells[at+1].walls[3]);if(!c.walls[1]&&modules[at]!==modules[at+1]&&modules[at]>=0&&modules[at+1]>=0)moduleEdges++;}if(z<N-1){assert.equal(c.walls[2],cells[at+N].walls[0]);if(!c.walls[2]&&modules[at]!==modules[at+N]&&modules[at]>=0&&modules[at+N]>=0)moduleEdges++;}
  }
@@ -31,7 +31,7 @@ for(const seed of [83731,17,99])test(`maze ${seed}: reciprocal walls, closed ext
 });
 
 test('the daily gate selection physically isolates every other outer module',()=>{
- const {size:N,mid:M}=WORLD,maze=generateMaze(),shared=Array.from(maze.modules).filter(v=>v<=0).length;
+ const {size:N,mid:M}=WORLD,maze=generateMaze(),shared=Array.from(maze.modules).filter(v=>v===0||v===-1).length;
  for(let day=0;day<8;day++){
   const active=sectionForDay(day);for(const s of sectors)setMazeEdge(maze.cells,N,s.gate.col,s.gate.row,s.gate.direction,s.number!==active);
   const seen=reachable(maze.cells,N,M),expected=shared+Array.from(maze.modules).filter(v=>v===active).length;assert.equal(seen.size,expected);
@@ -44,3 +44,5 @@ test('intermediate galleries have more loops than the dense inner ring',()=>{
  for(let z=1;z<N-1;z++)for(let x=1;x<N-1;x++){const region=regionAt((x-M)*C,(z-M)*C);if(!Object.hasOwn(total,region))continue;total[region]+=4;closed[region]+=maze.cells[z*N+x].walls.filter(Boolean).length;}
  assert.ok(closed.inner/total.inner>closed.middle/total.middle);
 });
+
+ test('circular footprint keeps the square clearing and excludes the corners',()=>{const m=generateMaze();for(let z=0;z<WORLD.size;z++)for(let x=0;x<WORLD.size;x++){const wx=(x-WORLD.mid)*WORLD.cell,wz=(z-WORLD.mid)*WORLD.cell;assert.equal(m.modules[z*WORLD.size+x]!==-2,Math.hypot(wx,wz)<=WORLD.radius-5);if(Math.abs(wx)<95&&Math.abs(wz)<95)assert.equal(m.modules[z*WORLD.size+x],-1);}});

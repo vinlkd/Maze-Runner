@@ -5,11 +5,11 @@ export function generateMaze(seed=83731){
  const cells=Array.from({length:N*N},()=>({walls:[true,true,true,true]})),modules=new Int8Array(N*N),routes=[];
  for(let z=0;z<N;z++)for(let x=0;x<N;x++)modules[index(x,z)]=moduleAt((x-MID)*CELL,(z-MID)*CELL);
  function edge(x,z,d,closed=false){const [dx,dz]=dirs[d],nx=x+dx,nz=z+dz;if(x<0||z<0||x>=N||z>=N)return;cells[index(x,z)].walls[d]=closed;if(nx>=0&&nx<N&&nz>=0&&nz<N)cells[index(nx,nz)].walls[(d+2)%4]=closed;}
- function join(x,z,d){const [dx,dz]=dirs[d],nx=x+dx,nz=z+dz;if(nx<0||nz<0||nx>=N||nz>=N||modules[index(x,z)]!==modules[index(nx,nz)])return;edge(x,z,d);}
+ function join(x,z,d){const [dx,dz]=dirs[d],nx=x+dx,nz=z+dz;if(nx<0||nz<0||nx>=N||nz>=N||(modules[index(x,z)]===-2||modules[index(x,z)]!==modules[index(nx,nz)]))return;edge(x,z,d);}
  // A spanning tree is generated independently inside each sealed module.
  const seen=new Uint8Array(N*N);
  for(let start=0;start<N*N;start++){
-  if(seen[start])continue;const stack=[[start%N,Math.floor(start/N)]];seen[start]=1;
+  if(seen[start]||modules[start]===-2)continue;const stack=[[start%N,Math.floor(start/N)]];seen[start]=1;
   while(stack.length){const [x,z]=stack.at(-1),options=[];dirs.forEach(([dx,dz],d)=>{const nx=x+dx,nz=z+dz;if(nx>=0&&nz>=0&&nx<N&&nz<N&&!seen[index(nx,nz)]&&modules[index(x,z)]===modules[index(nx,nz)])options.push([nx,nz,d]);});if(!options.length){stack.pop();continue;}const [nx,nz,d]=options[Math.floor(random()*options.length)];edge(x,z,d);seen[index(nx,nz)]=1;stack.push([nx,nz]);}
  }
  // Inner corridors stay dense; intermediate rings have more loops and junctions.
@@ -31,7 +31,7 @@ export function generateMaze(seed=83731){
   routes.push({points:orthogonal,width:width*CELL,sector,kind});
  }
  clearCells(MIN,MIN,MAX,MAX);
- for(const r of [150,330])avenue([[-r,-r],[r,-r],[r,r],[-r,r],[-r,-r]],1,0,r===150?'inner-ring':'middle-ring');
+ for(const r of [150,330])avenue(Array.from({length:65},(_,i)=>[Math.round(Math.sin(i*Math.PI/32)*r/10)*10,Math.round(-Math.cos(i*Math.PI/32)*r/10)*10]),1,0,r===150?'inner-ring':'middle-ring');
  for(const [x,z] of [[0,-1],[1,0],[0,1],[-1,0]])avenue([[x*100,z*100],[x*150,z*150],[x*330,z*330]],1,0,'radial');
  for(const sector of sectors){
   for(const site of sector.sites){const hx=(site.w/CELL-1)/2,hz=(site.d/CELL-1)/2,cx=grid(site.x),cz=grid(site.z);clearCells(cx-hx,cz-hz,cx+hx,cz+hz);}
@@ -49,6 +49,7 @@ export function generateMaze(seed=83731){
  for(const s of sectors)edge(s.gate.col,s.gate.row,s.gate.direction);
  const visited=new Uint8Array(N*N),queue=[index(MID,MID)];visited[queue[0]]=1;
  for(let p=0;p<queue.length;p++){const at=queue[p],x=at%N,z=Math.floor(at/N);dirs.forEach(([dx,dz],d)=>{const nx=x+dx,nz=z+dz;if(nx<0||nz<0||nx>=N||nz>=N)return;const next=index(nx,nz);if(!visited[next]&&!cells[at].walls[d]){visited[next]=1;queue.push(next);}});}
- if(queue.length!==N*N)throw Error(`Disconnected maze: ${queue.length}/${N*N}`);
- return {cells,routes,reachable:queue.length,sites:sectorSites,modules,sectionGates:sectors.map(s=>s.gate),rings:{inner:[95,225],middle:[225,455],outer:[455,N*CELL/2]}};
+ const activeCount=Array.from(modules).filter(m=>m!==-2).length;
+ if(queue.length!==activeCount)throw Error(`Disconnected maze: ${queue.length}/${N*N}`);
+ return {cells,routes,activeCount,reachable:queue.length,sites:sectorSites,modules,sectionGates:sectors.map(s=>s.gate),rings:{inner:[95,225],middle:[225,455],outer:[455,N*CELL/2]}};
 }
