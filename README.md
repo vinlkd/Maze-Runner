@@ -1,4 +1,4 @@
-# The Glade
+﻿# The Glade
 
 Experiência em Three.js inspirada em Maze Runner. O cenário usa geometria procedural; não inclui modelos ou cenários oficiais do filme.
 
@@ -18,14 +18,14 @@ Abra o endereço mostrado pelo Vite. `npm run preview` serve o build de produç�
 - WASD/setas: caminhar. Shift: correr. Espaço: pular.
 - Mouse: olhar. Clique no cenário para capturar o cursor.
 - Esc: abrir ou fechar o menu. Modos, destinos, clima e qualidade ficam nesse menu.
-- E: interagir com a Caixa, torre, maquete ou painel do portal.
+- E: interagir com a Caixa, torre, maquete ou painel do portal. ? noite, perto de uma cama, dormir at? o amanhecer.
 - C: mergulhar no lago. Solte para voltar à superfície.
 - M: ampliar o minimapa. V: alternar as câmeras existentes.
 - No celular, use o joystick, os botões com símbolos e o botão de pausa.
 
 ## Organização do mundo
 
-O grid tem 161 × 161 células de 10 m, com 1.610 m de lado. A Clareira mede 190 × 190 m; seus muros têm aproximadamente 42 m e as quatro portas deslizam horizontalmente. A Caixa ocupa o centro. A sede e os alojamentos ficam no noroeste, a plantação no nordeste, o bosque/cemitério e a Sala dos Mapas no sudoeste, e os currais e celeiro no sudeste.
+O grid tem 161 × 161 células de 10 m, com 1.610 m de lado. A Clareira mede 190 × 190 m; seus muros têm aproximadamente 42 m e as quatro portas deslizam horizontalmente. A Caixa ocupa o centro. O jogador tem altura de 4 unidades. As constru??es t?m altura duplicada, casas mais largas e camas e m?veis ampliados para acompanhar essa escala. A sede e os alojamentos ficam no noroeste, a plantação no nordeste, o bosque/cemitério e a Sala dos Mapas no sudoeste, e os currais e celeiro no sudeste.
 
 O anel interno possui corredores de aproximadamente 6 m, muita hera e poucas conexões extras. O anel intermediário tem corredores de 8 m, mais interseções, pontes sobre canais e blocos que deslizam à noite. Nos módulos externos, os corredores comuns têm cerca de 8,8 m. Galerias e câmaras são mais largas.
 
@@ -56,3 +56,7 @@ O minimapa é o único painel permanente da versão desktop. O modo automático 
 ## Validação
 
 Os testes verificam escala e quadrantes, paredes recíprocas, limites fechados, quatro portas centrais, oito acessos externos, isolamento diário dos módulos, ordem do ciclo, progressão das lâminas, código de saída, pisos e abismos, patrulhas, movimento do jogador e transições de todos os climas.
+
+## Histórico de versionamento
+
+O histórico foi reconstruído em 12/12/2026 a partir dos registros locais das edições de 3, 4, 7 e 12 de dezembro de 2026. Cada commit de alteração corresponde ao estado recuperado após um pedido. A data de autoria vem do registro original da edição; a data de criação do commit registra a reconstrução. As mensagens incluem também o horário do pedido correspondente.
