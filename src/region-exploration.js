@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {terrainHeight} from './glade-terrain.js';
 import { WORLD, PLAYER_SCENE_HEIGHT, settlement, sectors, locations, sectorNumberAt } from './locations.js';
 const $=id=>document.getElementById(id);
 
@@ -43,20 +44,20 @@ export function setupExploration({camera,player,orbit,architecture,cells,keys,re
     $('coordinates').textContent=Math.round(pos.x)+' / '+Math.round(pos.z);$('map-title').textContent=mapMode==='global'?'O labirinto':`Setor ${String(activeSector).padStart(2,'0')}`;$('map-scope').textContent=mapMode==='global'?'Ver setor':'Mapa geral';
   }
   function nearestLocation(x,z){let nearest=null,d=Infinity;for(const loc of locations){if(loc.isSector)continue;const distance=Math.hypot(loc.x-x,loc.z-z);if(distance<loc.radius&&distance<d){d=distance;nearest=loc;}}return nearest;}
-  function floorHeight(x,z,currentY){for(const ramp of architecture.ramps)if(x>=ramp.minX&&x<=ramp.maxX&&z>=ramp.minZ&&z<=ramp.maxZ)return THREE.MathUtils.clamp((z-ramp.fromZ)/(ramp.toZ-ramp.fromZ),0,1)*ramp.height;if(currentY-PLAYER_SCENE_HEIGHT>2)for(const floor of architecture.upperFloors)if(x>=floor.minX&&x<=floor.maxX&&z>=floor.minZ&&z<=floor.maxZ)return floor.height;return 0;}
+  function floorHeight(x,z,currentY){for(const ramp of architecture.ramps)if(x>=ramp.minX&&x<=ramp.maxX&&z>=ramp.minZ&&z<=ramp.maxZ)return THREE.MathUtils.clamp((z-ramp.fromZ)/(ramp.toZ-ramp.fromZ),0,1)*ramp.height;if(currentY-PLAYER_SCENE_HEIGHT>2)for(const floor of architecture.upperFloors)if(x>=floor.minX&&x<=floor.maxX&&z>=floor.minZ&&z<=floor.maxZ)return floor.height;return terrainHeight(x,z);}
   function updateLocation(){
     if(getMode()!=='walk'){$('interaction').hidden=true;return;}
     const safe=Math.abs(player.x)<GLADE_HALF&&Math.abs(player.z)<GLADE_HALF,near=nearestLocation(player.x,player.z),district=safe?null:sectors[sectorNumberAt(player.x,player.z)-1];
     if(district)activeSector=district.number;
     if(!isWon()){$('zone-name').textContent=near?numbered(near):safe?'A clareira':numbered(district);$('zone-description').textContent=near?.kind||(safe?'Zona segura · Clareira de 290 m':district.kind);}
     if(near&&!discovered.has(near.id)){discovered.add(near.id);const mark=document.querySelector(`[data-destination="${near.id}"] .visited-mark`);if(mark)mark.textContent='✓';if(near.sectorNumber){const n=near.sectorNumber,progress=document.querySelector(`[data-sector-progress="${n}"]`);if(progress)progress.textContent=sectors[n-1].sites.filter(p=>discovered.has(p.id)).length+'/6';}}
-    interactionLocation=locations.find(loc=>{const a=architecture.actions.get(loc.id);if(!a)return false;const at=a.at||[loc.x,loc.z];return Math.hypot(at[0]-player.x,at[1]-player.z)<(a.at?6:loc.radius+2);})||null;
-    sleepBed=getNight()?architecture.beds.find(b=>Math.hypot(b.x-player.x,b.z-player.z)<4.8&&Math.abs(player.y-PLAYER_SCENE_HEIGHT)<1):null;
+    interactionLocation=locations.find(loc=>{const a=architecture.actions.get(loc.id);if(!a)return false;const at=a.at||[loc.x,loc.z];return Math.hypot(at[0]-player.x,at[1]-player.z)<(a.range??(a.at?6:loc.radius+2));})||null;
+    sleepBed=getNight()?architecture.beds.find(b=>Math.hypot(b.x-player.x,b.z-player.z)<(b.radius??1.6)&&Math.abs(player.y-PLAYER_SCENE_HEIGHT-(b.groundY??0))<.65):null;
     if(sleepBed){$('interaction').hidden=false;$('interaction').textContent='E \u00b7 Dormir at\u00e9 o amanhecer';return;}
     $('interaction').hidden=!interactionLocation;if(interactionLocation){const a=architecture.actions.get(interactionLocation.id);$('interaction').textContent=interactionLocation.id==='tower'&&player.y>10?'E · Descer da torre':inspecting?'E · Encerrar inspeção':a.prompt;}
   }
   function interact(){
-    if(getMode()!=='walk')return;if(getNight()&&sleepBed&&Math.hypot(sleepBed.x-player.x,sleepBed.z-player.z)<4.8){sleep();sleepBed=null;updateLocation();return;}if(!interactionLocation)return;const id=interactionLocation.id,a=architecture.actions.get(id);
+    if(getMode()!=='walk')return;if(getNight()&&sleepBed&&Math.hypot(sleepBed.x-player.x,sleepBed.z-player.z)<(sleepBed.radius??1.6)){sleep();sleepBed=null;updateLocation();return;}if(!interactionLocation)return;const id=interactionLocation.id,a=architecture.actions.get(id);
     if(a.destination){if(player.y>10)player.set(a.return[0],PLAYER_SCENE_HEIGHT,a.return[1]);else player.set(...a.destination);camera.position.copy(player);renderer.shadowMap.needsUpdate=true;}
     else if(a.inspect){inspecting=!inspecting;player.set(...a.inspect);camera.position.copy(player);camera.position.y+=inspecting?1.1:0;const look=new THREE.Vector3(...a.lookAt).sub(camera.position),yaw=Math.atan2(-look.x,-look.z),pitch=Math.atan2(look.y,Math.hypot(look.x,look.z));camera.rotation.set(pitch,yaw,0,'YXZ');window.dispatchEvent(new CustomEvent('glade:heading',{detail:{yaw,pitch}}));if(inspecting)toast(a.message);}
     else{const message=architecture.interact(id);if(message)toast(message);}if(a.destination||a.inspect)window.dispatchEvent(new Event('glade:relocate'));updateLocation();

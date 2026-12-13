@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import './style.css';
-import { WORLD, PLAYER_HEIGHT, PLAYER_SCENE_HEIGHT, PLAYER_RADIUS, POND, settlement, sectors, locations, trails, distanceToTrail, onBuildingSite, regionAt, wallThicknessAt, EXIT, BRIDGES } from './locations.js';
+import { WORLD, GLADE, PLAYER_HEIGHT, PLAYER_SCENE_HEIGHT, PLAYER_RADIUS, POND, settlement, sectors, locations, trails, distanceToTrail, onBuildingSite, regionAt, wallThicknessAt, EXIT, BRIDGES } from './locations.js';
 import { buildArchitecture } from './architecture.js';
 import { setupExploration } from './region-exploration.js';
 import { generateMaze } from './maze-layout.js';
@@ -16,6 +16,8 @@ import { createPlayerMotion } from './player-motion.js';
 import { createImmersion } from './immersion.js';
 import { loadSurfaceMaterials } from './surface-materials.js';
 import { createGrassGeometry } from './grass-geometry.js';
+import {buildGladePerimeter} from './glade-perimeter.js';
+import {createGladeTerrainGeometry,generateGladeTrees,terrainHeight} from './glade-terrain.js';
 import { setupPauseMenu } from './pause-menu.js';
 
 const $ = (id) => document.getElementById(id);
@@ -96,33 +98,38 @@ function texture(size, draw, repeat = 1) {
 }
 const surfaces=await loadSurfaceMaterials(renderer);
 const {concrete,darkConcrete}=surfaces,concreteMap=concrete.map;
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(5000,5000),surfaces.ground);
+const ground = new THREE.Mesh(createGladeTerrainGeometry(),surfaces.ground);
 const bridgeCut=BRIDGES.map(b=>`(abs(groundXZ.x-(${b.x.toFixed(1)}))<${b.axis==='z'?'15.0':'6.0'} && abs(groundXZ.y-(${b.z.toFixed(1)}))<${b.axis==='z'?'6.0':'15.0'})`).join(' || ');
-ground.material.onBeforeCompile=shader=>{
+function groundShader(shader,outside=false){
  shader.vertexShader='varying vec2 groundXZ;\n'+shader.vertexShader;
  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ngroundXZ=vec2(position.x,-position.y);');
  shader.uniforms.forestColor={value:surfaces.forest.map};
  shader.fragmentShader='uniform sampler2D forestColor; varying vec2 groundXZ;\n'+shader.fragmentShader;
- shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat groundPatch=sin(groundXZ.x*.067+sin(groundXZ.y*.08))*sin(groundXZ.y*.053);\ndiffuseColor.rgb*=mix(vec3(.79,.84,.67),vec3(1.06,1.03,.86),groundPatch*.5+.5);\nfloat forestFloor=smoothstep(8.0,18.0,groundXZ.y)*(1.0-smoothstep(-22.0,-8.0,groundXZ.x+groundPatch*4.0));\ndiffuseColor.rgb=mix(diffuseColor.rgb,texture2D(forestColor,groundXZ/8.0).rgb*vec3(.62,.68,.51),forestFloor);');
- shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>\nif(length((groundXZ-vec2(${POND.x.toFixed(1)},${POND.z.toFixed(1)}))/vec2(${POND.rx.toFixed(1)},${POND.rz.toFixed(1)}))<1.0 || length((groundXZ-vec2(${EXIT.x.toFixed(1)},${EXIT.z.toFixed(1)}))/vec2(${EXIT.rx.toFixed(1)},${EXIT.rz.toFixed(1)}))<1.0 || ${bridgeCut}) discard;`);
-};
+ shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat groundPatch=sin(groundXZ.x*.067+sin(groundXZ.y*.08))*sin(groundXZ.y*.053);\ndiffuseColor.rgb*=mix(vec3(.86,.89,.74),vec3(1.06,1.03,.86),groundPatch*.5+.5);\nfloat forestFloor=smoothstep(-1.0,5.0,groundXZ.x+groundPatch*1.5);\ndiffuseColor.rgb=mix(diffuseColor.rgb,texture2D(forestColor,groundXZ/5.0).rgb*vec3(.34,.29,.2),forestFloor);');
+ const cuts=outside?`(abs(groundXZ.x)<145.0&&abs(groundXZ.y)<145.0) || length((groundXZ-vec2(${EXIT.x.toFixed(1)},${EXIT.z.toFixed(1)}))/vec2(${EXIT.rx.toFixed(1)},${EXIT.rz.toFixed(1)}))<1.0 || ${bridgeCut}`:'(abs(groundXZ.x)<6.0&&abs(groundXZ.y)<8.0)';
+ shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>\nif(${cuts}) discard;`);
+}
+ground.material.onBeforeCompile=shader=>groundShader(shader,false);ground.material.customProgramCacheKey=()=> 'glade-ground-200m';
 ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const outsideMaterial=surfaces.ground.clone();outsideMaterial.onBeforeCompile=shader=>groundShader(shader,true);outsideMaterial.customProgramCacheKey=()=> 'outside-glade-ground';
+const outsideGround=new THREE.Mesh(new THREE.PlaneGeometry(5000,5000),outsideMaterial);outsideGround.rotation.x=-Math.PI/2;outsideGround.receiveShadow=true;scene.add(outsideGround);
 
-// A 290 m Glade connects to shared rings and eight sealed radial modules.
+// A physical 290 m Glade connects to shared rings and eight sealed radial modules.
 const {size:N,cell:CELL,mid:MID,clearMin:CLEAR_MIN,clearMax:CLEAR_MAX,clearingHalf:GLADE_HALF}=WORLD;
 const HALF=N*CELL/2, GLADE_SCALE=GLADE_HALF/56;
 const mazePlan=generateMaze();
 const {cells}=mazePlan;
 const index=(x,z)=>z*N+x;
 const colliders=[],colliderGrid=new Map(),worldChunks=[],wallData=[],trimData=[],pillarData=[],ivyData=[],reliefData=[];
-function addCollider(x,z,w,d,minY=0,maxY=Infinity){const c={minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY,maxY};colliders.push(c);for(let gx=Math.floor((c.minX-.75)/32);gx<=Math.floor((c.maxX+.75)/32);gx++)for(let gz=Math.floor((c.minZ-.75)/32);gz<=Math.floor((c.maxZ+.75)/32);gz++){const key=gx+':'+gz;if(!colliderGrid.has(key))colliderGrid.set(key,[]);colliderGrid.get(key).push(c);}}
+function addCollider(x,z,w,d,minY=0,maxY=Infinity){const c={minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY,maxY};colliders.push(c);for(let gx=Math.floor((c.minX-.75)/32);gx<=Math.floor((c.maxX+.75)/32);gx++)for(let gz=Math.floor((c.minZ-.75)/32);gz<=Math.floor((c.maxZ+.75)/32);gz++){const key=gx+':'+gz;if(!colliderGrid.has(key))colliderGrid.set(key,[]);colliderGrid.get(key).push(c);}return c;}
 function wall(x,z,horizontal){
+ if(Math.max(Math.abs(x),Math.abs(z))<=GLADE.outerHalf+1)return;
  if(Math.hypot(x,z)>WORLD.radius)return;
  if(Math.hypot((x-EXIT.x)/EXIT.rx,(z-EXIT.z)/EXIT.rz)<1.03)return;
  const h=WORLD.wallHeight+range(-.4,.5),thickness=wallThicknessAt(x,z),w=horizontal?CELL+thickness:thickness,d=horizontal?thickness:CELL+thickness;
  wallData.push({x,y:h/2,z,sx:w,sy:h,sz:d,color:'#c6c8c1'});addCollider(x,z,w,d);
  // Inset joints and raised cast-concrete slabs have a physical silhouette and cast shadows.
- const clearingEdge=Math.abs(Math.max(Math.abs(x),Math.abs(z))-GLADE_HALF)<1;
+ const clearingEdge=false;
  const raised=Math.hypot(x,z)<335&&(clearingEdge||random()<.16);
  if(raised){
   for(const face of [-1,1])for(let tier=0;tier<6;tier++)for(let col=0;col<2;col++){
@@ -146,6 +153,7 @@ function instances(geo,mat,data,cast=true,receive=true){const mesh=new THREE.Ins
 function spatialInstances(geo,mat,data,foliageLOD=false){const bins=new Map();for(const p of data){const x=Math.floor(p.x/128),z=Math.floor(p.z/128),key=x+':'+z;if(!bins.has(key))bins.set(key,{x:x*128+64,z:z*128+64,data:[]});bins.get(key).data.push(p);}for(const b of bins.values()){if(foliageLOD)for(let i=b.data.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[b.data[i],b.data[j]]=[b.data[j],b.data[i]];}const mesh=instances(geo,mat,b.data);mesh.computeBoundingSphere();worldChunks.push({mesh,x:b.x,z:b.z,foliageLOD,fullCount:b.data.length});}}
 function updateWorldVisibility(){const aerial=camera.position.y>220,distance=qualityProfiles[currentQuality].distance,distanceSq=distance*distance;for(const c of worldChunks){const dx=camera.position.x-c.x,dz=camera.position.z-c.z;const d2=dx*dx+dz*dz;c.mesh.visible=aerial||d2<distanceSq;if(c.grassLOD){const density=aerial?.12:d2<1600?1:d2<6400?.62:d2<22500?.26:.08;c.mesh.count=Math.max(1,Math.floor(c.fullCount*grassFactor*density));c.mesh.visible=aerial||d2<120000;}if(c.foliageLOD){const full=currentQuality==='ultra'||currentQuality==='high';const density=aerial?.3:d2<10000?1:d2<90000?(full?.75:.5):(full?.4:.22);c.mesh.count=Math.max(1,Math.floor(c.fullCount*density));}}const far=aerial?5500:distance+150;if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}}
 const box=new THREE.BoxGeometry(1,1,1);
+const perimeter=buildGladePerimeter(scene,{box,concrete,addCollider});
 spatialInstances(box,concrete,wallData);
 spatialInstances(box,darkConcrete,trimData);
 spatialInstances(box,darkConcrete,pillarData);
@@ -169,11 +177,11 @@ function createTrail(points,width=4.5){
 trails.forEach(t=>createTrail(t));
 
 const windUniform={value:0},windStrength={value:1};
-const grassMaterial=new THREE.MeshStandardMaterial({color:'#d4dfb2',roughness:1,side:THREE.DoubleSide});
+const grassMaterial=new THREE.MeshStandardMaterial({color:'#9eac6c',roughness:1,side:THREE.DoubleSide});
 grassMaterial.onBeforeCompile=(shader)=>{shader.uniforms.windTime=windUniform;shader.uniforms.windStrength=windStrength;shader.vertexShader='uniform float windTime; uniform float windStrength; varying float bladeHeight;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nbladeHeight=uv.y;');shader.fragmentShader='varying float bladeHeight;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(.22,.31,.12),vec3(.91,1.04,.63),pow(bladeHeight,.65));');shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 grassWorld = instanceMatrix * vec4(position, 1.0);\ntransformed.x += sin(windTime * 1.7 + grassWorld.x * .25 + grassWorld.z * .19) * pow(uv.y, 2.0) * .13 * windStrength;');};
 const grassGeo=createGrassGeometry();
 const grassData=[];
-for(let i=0;i<300000;i++){const x=range(-GLADE_HALF+2,GLADE_HALF-2),z=range(-GLADE_HALF+2,GLADE_HALF-2);if(pathWidth(x,z)<2.4+random()*.9||onBuildingSite(x,z)||((x-POND.x)/POND.rx)**2+((z-POND.z)/POND.rz)**2<1.15)continue;const patch=.5+.5*Math.sin(x*.11+Math.sin(z*.08))*Math.cos(z*.13);if(random()>.56+patch*.43)continue;const h=range(.3,.82)*(1+patch*.4);grassData.push({x,y:.01,z,ry:range(0,Math.PI*2),sx:range(.7,1.8),sy:h,sz:1,color:new THREE.Color().setHSL(range(.18,.25),range(.23,.39),range(.24,.4))});}
+for(let i=0;i<300000;i++){const x=range(-GLADE_HALF+2,GLADE_HALF-2),z=range(-GLADE_HALF+2,GLADE_HALF-2);if(x>0&&random()>.08)continue;if(pathWidth(x,z)<2.4+random()*.9||onBuildingSite(x,z)||((x-POND.x)/POND.rx)**2+((z-POND.z)/POND.rz)**2<1.15)continue;const patch=.5+.5*Math.sin(x*.11+Math.sin(z*.08))*Math.cos(z*.13);if(random()>.56+patch*.43)continue;const h=range(.3,.82)*(1+patch*.4);grassData.push({x,y:terrainHeight(x,z)+.01,z,ry:range(0,Math.PI*2),sx:range(.7,1.8),sy:h,sz:1,color:new THREE.Color().setHSL(range(.18,.25),range(.23,.39),range(.24,.4))});}
 // Local grass tiles keep distant blades inexpensive without thinning the foreground.
 let grassFactor=qualityProfiles[currentQuality].grass;
 const grassPatches=[],grassBins=new Map();
@@ -184,28 +192,26 @@ const grass={get count(){return grassPatches.reduce((sum,m)=>sum+m.count,0);},se
 const barkMap=texture(512,(ctx,s)=>{ctx.fillStyle='#514d3b';ctx.fillRect(0,0,s,s);for(let i=0;i<6500;i++){ctx.strokeStyle=i%2?'#302f2366':'#82775a55';ctx.lineWidth=range(.5,3);const x=random()*s,y=random()*s;ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+8,y+16,x-8,y+25,x+range(-6,6),y+range(20,85));ctx.stroke();}},3);
 const bark=new THREE.MeshStandardMaterial({map:barkMap,bumpMap:barkMap,bumpScale:.2,roughness:1});
 const leafMap=texture(128,(ctx,s)=>{ctx.translate(64,64);for(let i=0;i<24;i++){ctx.save();ctx.rotate(random()*Math.PI*2);const y=range(0,40),r=range(7,17);ctx.beginPath();ctx.ellipse(range(-20,20),y,r,r*.45,range(-1,1),0,Math.PI*2);ctx.fillStyle=['#7b8b48','#9da565','#526e38','#63803d'][i%4];ctx.fill();ctx.restore();}});
-const foliage=new THREE.MeshStandardMaterial({map:leafMap,alphaTest:.45,roughness:.9,side:THREE.DoubleSide,color:'#a7b475'});
+const foliage=new THREE.MeshStandardMaterial({map:leafMap,alphaTest:.45,roughness:.95,side:THREE.DoubleSide,color:'#b8c4a6'});
 const leaves=[],branches=[],forestStats={trees:0};
 function branch(a,b,r1,r2){const vec=new THREE.Vector3().subVectors(b,a),mid=a.clone().add(b).multiplyScalar(.5);branches.push({x:mid.x,y:mid.y,z:mid.z,sx:r1,sy:vec.length(),sz:r1,quaternion:new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),vec.normalize())});}
-function tree(x,z,h){
- if(onBuildingSite(x,z)||pathWidth(x,z)<3.5||Math.hypot((x-POND.x)/POND.rx,(z-POND.z)/POND.rz)<1.18)return;
- forestStats.trees++;
- const base=new THREE.Vector3(x,0,z);const top=new THREE.Vector3(x+range(-1,1),h*.72,z+range(-1,1));branch(base,top,h*.023,.25);addCollider(x,z,1.3,1.3);
- for(let j=0;j<7;j++){const angle=j*2.4;const end=new THREE.Vector3(x+Math.cos(angle)*h*.32,h*range(.68,1),z+Math.sin(angle)*h*.32);branch(new THREE.Vector3(x,h*.45,z),end,.24,.04);for(let k=0;k<24;k++){const r=range(0,h*.24),a=random()*Math.PI*2;const scale=range(2.3,4.5);leaves.push({x:end.x+Math.cos(a)*r,y:end.y+range(-h*.13,h*.12),z:end.z+Math.sin(a)*r,rx:range(-1.3,1.3),ry:random()*6.28,rz:range(-1,1),sx:scale,sy:scale,sz:1,color:new THREE.Color().setHSL(range(.19,.27),.27,range(.35,.65))});}}
+function tree(x,z,h,diameter=.9){
+ const groundY=terrainHeight(x,z);forestStats.trees++;
+ const base=new THREE.Vector3(x,groundY,z),top=new THREE.Vector3(x+range(-.35,.35),groundY+h*.7,z+range(-.35,.35));branch(base,top,diameter/2,.15);addCollider(x,z,diameter,diameter,groundY,groundY+h*.7);
+ for(let j=0;j<7;j++){const angle=j*2.4,end=new THREE.Vector3(x+Math.cos(angle)*h*.19,groundY+h*range(.75,.91),z+Math.sin(angle)*h*.19);branch(new THREE.Vector3(x,groundY+h*.48,z),end,.12,.03);
+  for(let k=0;k<24;k++){const r=range(0,h*.12),a=random()*Math.PI*2,scale=range(1.7,3.1);leaves.push({x:end.x+Math.cos(a)*r,y:Math.min(groundY+h-scale*.72,end.y+range(-h*.08,h*.08)),z:end.z+Math.sin(a)*r,rx:range(-1.3,1.3),ry:random()*6.28,rz:range(-1,1),sx:scale,sy:scale,sz:1,color:new THREE.Color().setHSL(range(.23,.3),range(.23,.4),range(.18,.31))});}
+ }
 }
-for(const [x,z,h] of [[77,-70,19],[85,18,20],[-8,55,18]])tree(x,z,h);
-const forestPositions=[];
-for(let z=12;z<GLADE_HALF-7;z+=6.2)for(let x=-GLADE_HALF+5;x<-14;x+=6.2)forestPositions.push([x+range(-.8,.8),z+range(-.8,.8)]);
-for(const [x,z] of forestPositions){if(onBuildingSite(x,z)||pathWidth(x,z)<3.8||Math.hypot((x-POND.x)/POND.rx,(z-POND.z)/POND.rz)<1.25)continue;tree(x,z,range(21,32));}
-spatialInstances(new THREE.CylinderGeometry(.38,1,1,7),bark,branches);
+const vegetation=generateGladeTrees();
+for(const t of [...vegetation.forest,...vegetation.northwest])tree(t.x,t.z,t.height,t.diameter);
+forestStats.eastern=vegetation.forest.length;forestStats.northwestern=vegetation.northwest.length;
+const forestPositions=vegetation.forest.map(t=>[t.x,t.z]);
+spatialInstances(new THREE.CylinderGeometry(.38,1,1,10),bark,branches);
 spatialInstances(new THREE.PlaneGeometry(1,1),foliage,leaves,true);
 const undergrowth=[];
-for(const [x,z] of forestPositions){
- if(onBuildingSite(x,z)||pathWidth(x,z)<5||Math.hypot((x-POND.x)/POND.rx,(z-POND.z)/POND.rz)<1.25)continue;
- for(let j=0;j<4;j++){const scale=range(1.1,2.7);undergrowth.push({x:x+range(-2,2),y:scale*.42,z:z+range(-2,2),ry:range(0,6.28),rx:range(-.4,.4),sx:scale,sy:scale,sz:1});}
-}
+for(const [x,z] of forestPositions){if(onBuildingSite(x,z)||pathWidth(x,z)<3)continue;for(let j=0;j<3;j++){const scale=range(.4,1.2);undergrowth.push({x:x+range(-1,1),y:terrainHeight(x,z)+scale*.35,z:z+range(-1,1),ry:range(0,6.28),rx:range(-.4,.4),sx:scale,sy:scale,sz:1});}}
 spatialInstances(new THREE.PlaneGeometry(1,1),foliage,undergrowth,true);
-const bushData=[];for(let i=0;i<650;i++){const side=i%4,along=range(-GLADE_HALF+3,GLADE_HALF-3),edge=range(GLADE_HALF-9,GLADE_HALF-2);const x=side<2?along:(side===2?-edge:edge),z=side<2?(side===0?-edge:edge):along;if(pathWidth(x,z)<4)continue;const scale=range(1.2,3);bushData.push({x,y:range(.5,1.5),z,ry:range(0,6.28),rx:range(-.7,.7),sx:scale,sy:scale,sz:1});}instances(new THREE.PlaneGeometry(1,1),foliage,bushData,true);
+const bushData=[];for(let i=0;i<650;i++){const side=i%4,along=range(-GLADE_HALF+3,GLADE_HALF-3),edge=range(GLADE_HALF-9,GLADE_HALF-2);const x=side<2?along:(side===2?-edge:edge),z=side<2?(side===0?-edge:edge):along;if(x<0||pathWidth(x,z)<4||onBuildingSite(x,z))continue;const scale=range(1.2,3);bushData.push({x,y:range(.5,1.5),z,ry:range(0,6.28),rx:range(-.7,.7),sx:scale,sy:scale,sz:1});}instances(new THREE.PlaneGeometry(1,1),foliage,bushData,true);
 const rockMat=new THREE.MeshStandardMaterial({map:concreteMap,color:'#777d66',roughness:1});
 const rocks=[];for(let i=0;i<330;i++){const x=range(-GLADE_HALF+2,GLADE_HALF-2),z=range(-GLADE_HALF+2,GLADE_HALF-2);if(pathWidth(x,z)<2.7||onBuildingSite(x,z)||Math.hypot((x-POND.x)/POND.rx,(z-POND.z)/POND.rz)<1.08)continue;const r=range(.12,.8);rocks.push({x,y:r*.2,z,sx:r*1.3,sy:r*.7,sz:r,ry:random()*6,rx:random(),color:new THREE.Color().setHSL(.15,.1,range(.3,.55))});}instances(new THREE.DodecahedronGeometry(1,0),rockMat,rocks,true);
 
@@ -213,7 +219,7 @@ const rocks=[];for(let i=0;i<330;i++){const x=range(-GLADE_HALF+2,GLADE_HALF-2),
 const timber=surfaces.timber;
 const roofMap=texture(512,(ctx,n)=>{ctx.fillStyle='#6e7268';ctx.fillRect(0,0,n,n);for(let x=0;x<n;x++){const v=95+Math.sin(x*Math.PI/16)*22;ctx.fillStyle=`rgb(${v},${v+3},${v-3})`;ctx.fillRect(x,0,1,n);}for(let i=0;i<8000;i++){ctx.fillStyle=i%3?'#9d795429':'#29342935';ctx.fillRect(random()*n,random()*n,range(1,5),range(1,20));}},2);
 const roofMat=new THREE.MeshStandardMaterial({map:roofMap,bumpMap:roofMap,bumpScale:.11,color:'#a6a99d',roughness:.78,metalness:.38});
-const fireSite=settlement.find(s=>s.id==='fire'),firePos=new THREE.Vector3(fireSite.x,.3,fireSite.z);
+const fireSite={x:-20,z:25},firePos=new THREE.Vector3(fireSite.x,.3,fireSite.z);
 for(let i=0;i<13;i++){const a=i/13*Math.PI*2;const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.42,1),rockMat);rock.position.set(firePos.x+Math.cos(a)*1.4,.25,firePos.z+Math.sin(a)*1.4);rock.scale.y=.65;rock.castShadow=true;scene.add(rock);}
 for(let i=0;i<5;i++){const log=meshBox(firePos.x,.25,firePos.z,.25,.25,2.2,timber);log.rotation.y=i*1.1;}
 const flameMaterial=new THREE.MeshBasicMaterial({color:'#f7b851',transparent:true,opacity:.75,depthWrite:false});
@@ -224,7 +230,7 @@ const waterGeo=new THREE.CircleGeometry(1,80);waterGeo.rotateX(-Math.PI/2);
 const waterUniform={value:0};
 const waterMat=new THREE.MeshPhysicalMaterial({color:'#648078',roughness:.11,metalness:.12,transparent:true,opacity:.68,clearcoat:1,side:THREE.DoubleSide,depthWrite:false});
 waterMat.onBeforeCompile=s=>{s.uniforms.waterTime=waterUniform;s.vertexShader='uniform float waterTime;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.y += sin(position.x * 15.0 + waterTime) * .008 + cos(position.z * 22.0 + waterTime * .7) * .009;');};
-const pond=new THREE.Mesh(waterGeo,waterMat);pond.position.set(POND.x,.065,POND.z);pond.scale.set(POND.rx,1,POND.rz);pond.receiveShadow=true;scene.add(pond);
+const pond=new THREE.Mesh(waterGeo,waterMat);pond.position.set(POND.x,.065,POND.z);pond.scale.set(POND.rx,1,POND.rz);pond.receiveShadow=true;if(POND.enabled)scene.add(pond);
 const bedPositions=[],bedIndices=[];
 for(let ring=0;ring<=24;ring++)for(let j=0;j<=96;j++){
  const r=ring/24,a=j/96*Math.PI*2;
@@ -232,16 +238,16 @@ for(let ring=0;ring<=24;ring++)for(let j=0;j<=96;j++){
  if(ring<24&&j<96){const i=ring*97+j;bedIndices.push(i,i+1,i+97,i+1,i+98,i+97);}
 }
 const bedGeo=new THREE.BufferGeometry();bedGeo.setAttribute('position',new THREE.Float32BufferAttribute(bedPositions,3));bedGeo.setIndex(bedIndices);bedGeo.computeVertexNormals();
-const lakeBed=new THREE.Mesh(bedGeo,new THREE.MeshStandardMaterial({color:'#454a32',roughness:1,side:THREE.DoubleSide}));lakeBed.receiveShadow=true;scene.add(lakeBed);
-const bank=new THREE.Mesh(new THREE.RingGeometry(1,1.15,80),new THREE.MeshStandardMaterial({map:dirtMap,color:'#73765b',side:THREE.DoubleSide,roughness:1}));bank.rotation.x=-Math.PI/2;bank.position.set(POND.x,.045,POND.z);bank.scale.set(POND.rx,POND.rz,1);scene.add(bank);
-const reeds=[];for(let i=0;i<450;i++){const a=random()*6.28,r=range(1,1.18);reeds.push({x:POND.x+Math.cos(a)*POND.rx*r,y:.02,z:POND.z+Math.sin(a)*POND.rz*r,sx:2,sy:range(1.2,2.2),sz:1,ry:random()*6.28,color:'#75814c'});}instances(grassGeo,grassMaterial,reeds,false,true);
+const lakeBed=new THREE.Mesh(bedGeo,new THREE.MeshStandardMaterial({color:'#454a32',roughness:1,side:THREE.DoubleSide}));lakeBed.receiveShadow=true;if(POND.enabled)scene.add(lakeBed);
+const bank=new THREE.Mesh(new THREE.RingGeometry(1,1.15,80),new THREE.MeshStandardMaterial({map:dirtMap,color:'#73765b',side:THREE.DoubleSide,roughness:1}));bank.rotation.x=-Math.PI/2;bank.position.set(POND.x,.045,POND.z);bank.scale.set(POND.rx,POND.rz,1);if(POND.enabled)scene.add(bank);
+const reeds=[];for(let i=0;POND.enabled&&i<450;i++){const a=random()*6.28,r=range(1,1.18);reeds.push({x:POND.x+Math.cos(a)*POND.rx*r,y:.02,z:POND.z+Math.sin(a)*POND.rz*r,sx:2,sy:range(1.2,2.2),sz:1,ry:random()*6.28,color:'#75814c'});}instances(grassGeo,grassMaterial,reeds,false,true);
 
 const moteGeo=new THREE.BufferGeometry(),motePositions=new Float32Array(550*3);for(let i=0;i<550;i++){motePositions[i*3]=range(-GLADE_HALF,GLADE_HALF);motePositions[i*3+1]=range(.5,32);motePositions[i*3+2]=range(-GLADE_HALF,GLADE_HALF);}moteGeo.setAttribute('position',new THREE.BufferAttribute(motePositions,3));
 const moteMap=texture(32,(ctx,s)=>{const g=ctx.createRadialGradient(16,16,0,16,16,16);g.addColorStop(0,'#fffde5');g.addColorStop(.2,'#fffde5aa');g.addColorStop(1,'#fffde500');ctx.fillStyle=g;ctx.fillRect(0,0,s,s);});
 const motes=new THREE.Points(moteGeo,new THREE.PointsMaterial({color:'#f3edcd',size:.16,map:moteMap,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}));scene.add(motes);
 const birds=[];const birdGeo=new THREE.BufferGeometry();birdGeo.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,0,0,.15,.2,0,0,-.3,0,0,-.3,0,.15,.2,1,0,0],3));birdGeo.computeVertexNormals();for(let i=0;i<12;i++){const b=new THREE.Mesh(birdGeo,new THREE.MeshBasicMaterial({color:'#263831',side:THREE.DoubleSide}));scene.add(b);birds.push(b);}
 
-const architecture=buildArchitecture(scene,{box,timber,bark,concrete,darkConcrete,roofMat,rockMat,foliage,ivyMaterial,texture,range,random,addCollider,cells,surfaces,windUniform,mazeWalls:wallData,mazePlan,chunkRegistry:worldChunks,camera});
+const architecture=buildArchitecture(scene,{box,timber,bark,concrete,darkConcrete,roofMat,rockMat,foliage,ivyMaterial,texture,range,random,addCollider,cells,surfaces,windUniform,mazeWalls:[...wallData,...perimeter.wallRecords],mazePlan,chunkRegistry:worldChunks,camera});
 
 // Batch static architecture by material; static shadow maps are refreshed only on edits.
 scene.updateMatrixWorld(true);
@@ -290,7 +296,7 @@ window.addEventListener('keydown',e=>{
  keys.add(e.code);if(!e.repeat&&e.code==='KeyM')toggleMap();if(!e.repeat&&e.code==='KeyE'&&!immersion.interact(player,mode))exploration.interact();if(!e.repeat&&e.code==='KeyV')setView(['cinema','walk','aerial'][(['cinema','walk','aerial'].indexOf(mode)+1)%3]);
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-function collides(x,z,feetY=motion.state.feetY){const r=PLAYER_RADIUS;return (mode!=='control'&&Math.hypot(x,z)>WORLD.radius-PLAYER_RADIUS)|| (colliderGrid.get(Math.floor(x/32)+':'+Math.floor(z/32))||[]).some(c=>x+r>c.minX&&x-r<c.maxX&&z+r>c.minZ&&z-r<c.maxZ&&feetY<c.maxY-.02&&feetY+PLAYER_SCENE_HEIGHT>c.minY+.02)||immersion.collides(x,z,feetY,PLAYER_RADIUS,PLAYER_SCENE_HEIGHT);}
+function collides(x,z,feetY=motion.state.feetY){const r=PLAYER_RADIUS;return (mode!=='control'&&Math.hypot(x,z)>WORLD.radius-PLAYER_RADIUS)|| (colliderGrid.get(Math.floor(x/32)+':'+Math.floor(z/32))||[]).some(c=>c.active!==false&&x+r>c.minX&&x-r<c.maxX&&z+r>c.minZ&&z-r<c.maxZ&&feetY<c.maxY-.02&&feetY+PLAYER_SCENE_HEIGHT>c.minY+.02)||immersion.collides(x,z,feetY,PLAYER_RADIUS,PLAYER_SCENE_HEIGHT);}
 let joyX=0,joyY=0,touchLook=null;
 const joystick=$('joystick'),knob=$('joystick-knob');
 joystick.addEventListener('pointerdown',e=>{joystick.setPointerCapture(e.pointerId);moveJoystick(e);});
@@ -302,7 +308,7 @@ $('mobile-run').addEventListener('pointerdown',e=>{e.target.setPointerCapture(e.
 canvas.addEventListener('pointerdown',e=>{if((mode==='walk'||mode==='control')&&!locked&&!pauseMenu.isOpen){touchLook={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);}});
 canvas.addEventListener('pointermove',e=>{if((mode==='walk'||mode==='control')&&!locked&&!pauseMenu.isOpen&&touchLook?.id===e.pointerId){yaw-=(e.clientX-touchLook.x)*.005;pitch=THREE.MathUtils.clamp(pitch-(e.clientY-touchLook.y)*.005,-1.4,1.4);touchLook.x=e.clientX;touchLook.y=e.clientY;}});
 for(const event of ['pointerup','pointercancel'])canvas.addEventListener(event,()=>touchLook=null);
-function ceilingHeight(x,z,feetY){let ceiling=Infinity;for(const c of architecture.ceilings){if(Math.abs(x-c.x)>c.w/2||Math.abs(z-c.z)>c.d/2)continue;const y=c.y+c.rise*(1-Math.abs(x-c.x)/(c.w/2));if(y>=feetY+PLAYER_SCENE_HEIGHT-.02)ceiling=Math.min(ceiling,y);}return ceiling;}
+function ceilingHeight(x,z,feetY){return architecture.ceilingHeight(x,z,feetY,PLAYER_SCENE_HEIGHT);}
 function standingSurface(x,z,floor){if(motion.state.verticalSpeed>0)return floor;const nearby=colliderGrid.get(Math.floor(x/32)+':'+Math.floor(z/32))||[];for(const c of nearby){if(!Number.isFinite(c.maxY)||c.maxY>motion.state.feetY+.04||c.maxY<=floor)continue;if(x>=c.minX&&x<=c.maxX&&z>=c.minZ&&z<=c.maxZ)floor=c.maxY;}return floor;}
 function movePlayer(dt){
  if(pauseMenu.isOpen||!$('settings').hidden||!$('atlas').hidden||$('help').open)return;
@@ -315,7 +321,7 @@ function movePlayer(dt){
  const {dx,dz}=motion.horizontal(dt,targetX,targetZ),steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.3));
  for(let i=0;i<steps;i++){if(!collides(player.x+dx/steps,player.z))player.x+=dx/steps;else motion.state.velocityX=0;if(!collides(player.x,player.z+dz/steps))player.z+=dz/steps;else motion.state.velocityZ=0;}
  if(mode==='control'){player.x=THREE.MathUtils.clamp(player.x,-31,31);player.z=THREE.MathUtils.clamp(player.z,1077,1123);}else{player.x=THREE.MathUtils.clamp(player.x,-HALF-12,HALF+12);player.z=THREE.MathUtils.clamp(player.z,-HALF-12,HALF+12);}
- const floor=standingSurface(player.x,player.z,mode==='control'?5:immersion.floorHeight(player.x,player.z)??(inWater?Math.max(-6*Math.pow(Math.max(0,1-lakeR*lakeR),.8),keys.has('KeyC')?-5.7:-3.3+Math.sin(elapsed*1.8)*.08):exploration.floorHeight(player.x,player.z,motion.state.groundY+PLAYER_SCENE_HEIGHT))),ceiling=ceilingHeight(player.x,player.z,motion.state.feetY);
+ const floor=standingSurface(player.x,player.z,mode==='control'?5:immersion.floorHeight(player.x,player.z)??architecture.floorHeight(player.x,player.z)??(inWater?Math.max(-6*Math.pow(Math.max(0,1-lakeR*lakeR),.8),keys.has('KeyC')?-5.7:-3.3+Math.sin(elapsed*1.8)*.08):exploration.floorHeight(player.x,player.z,motion.state.groundY+PLAYER_SCENE_HEIGHT))),ceiling=ceilingHeight(player.x,player.z,motion.state.feetY);
  player.y=motion.vertical(dt,floor,ceiling-PLAYER_SCENE_HEIGHT)+PLAYER_SCENE_HEIGHT;
  if(player.y<-45){player.set(player.x<-600?-620:0,PLAYER_SCENE_HEIGHT,player.x<-600?0:27);motion.reset(0);}
  const moving=Math.hypot(motion.state.velocityX,motion.state.velocityZ)>.2;
@@ -371,4 +377,4 @@ function animate(now){
 function startScene(){resize();updateWorldVisibility();drawMap();last=performance.now();requestAnimationFrame(animate);requestAnimationFrame(()=>{setTimeout(()=>{const loading=$('loading');if(!loading)return;loading.style.opacity='0';setTimeout(()=>loading.remove(),750);},250);});}
 renderer.compileAsync(scene,camera).catch(()=>renderer.compile(scene,camera)).then(startScene);
 // Read-only diagnostics for checking rendering and maze connectivity.
-window.__glade={get status(){return{mode,escaped:won,position:player.toArray(),playerHeight:PLAYER_HEIGHT,playerSceneHeight:PLAYER_SCENE_HEIGHT,playerRadius:PLAYER_RADIUS,eyeHeight:camera.position.y-exploration.floorHeight(player.x,player.z,player.y),walls:wallData.length,wallRelief:reliefData.length,farm:architecture.farm,grass:grass.count,trees:forestStats.trees,renderDistance:qualityProfiles[currentQuality].distance,drawCalls:renderStats.calls,triangles:renderStats.triangles,fps:Math.round(1000/averageFrameMs),pixelRatio:renderer.getPixelRatio(),visibleChunks:worldChunks.filter(c=>c.mesh.visible).length,grounded:motion.state.grounded,feetY:motion.state.feetY,verticalSpeed:motion.state.verticalSpeed,immersion:immersion.status,menuOpen:pauseMenu.isOpen,quality:$('quality').value,worldSide:N*CELL,clearingSide:GLADE_HALF*2,sectorTour:exploration.tourState,sectorTeleport:exploration.teleportState,sectorPieces:architecture.sectorArchitecture.pieces,sectorBatches:architecture.sectorArchitecture.batches,buildings:architecture.constructionCounts,liftHeight:architecture.liftHeight,liftTarget:architecture.liftTarget,discovered:[...exploration.discovered]};},sectorMarkings:architecture.sectorArchitecture.markings,locations,maze:{cells,size:N,mid:MID,cellSize:CELL,clearingHalf:GLADE_HALF,routes:mazePlan.routes},navigation:{collides,floorHeight:(x,z,y)=>immersion.floorHeight(x,z)??exploration.floorHeight(x,z,y)}};
+window.__glade={get status(){return{mode,escaped:won,position:player.toArray(),playerHeight:PLAYER_HEIGHT,playerSceneHeight:PLAYER_SCENE_HEIGHT,playerRadius:PLAYER_RADIUS,eyeHeight:camera.position.y-exploration.floorHeight(player.x,player.z,player.y),walls:wallData.length,wallRelief:reliefData.length,perimeter:{height:100,thickness:15,side:GLADE.sideLength,parts:perimeter.parts.length},forest:forestStats,farm:architecture.farm,grass:grass.count,trees:forestStats.trees,renderDistance:qualityProfiles[currentQuality].distance,drawCalls:renderStats.calls,triangles:renderStats.triangles,fps:Math.round(1000/averageFrameMs),pixelRatio:renderer.getPixelRatio(),visibleChunks:worldChunks.filter(c=>c.mesh.visible).length,grounded:motion.state.grounded,feetY:motion.state.feetY,verticalSpeed:motion.state.verticalSpeed,immersion:immersion.status,menuOpen:pauseMenu.isOpen,quality:$('quality').value,worldSide:N*CELL,clearingSide:GLADE_HALF*2,sectorTour:exploration.tourState,sectorTeleport:exploration.teleportState,sectorPieces:architecture.sectorArchitecture.pieces,sectorBatches:architecture.sectorArchitecture.batches,buildings:architecture.constructionCounts,liftHeight:architecture.liftHeight,liftTarget:architecture.liftTarget,discovered:[...exploration.discovered]};},sectorMarkings:architecture.sectorArchitecture.markings,locations,maze:{cells,size:N,mid:MID,cellSize:CELL,clearingHalf:GLADE_HALF,routes:mazePlan.routes},navigation:{collides,floorHeight:(x,z,y)=>immersion.floorHeight(x,z)??architecture.floorHeight(x,z)??exploration.floorHeight(x,z,y)}};

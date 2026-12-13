@@ -34,7 +34,7 @@ export function buildFarm(scene, {box, timber, soil, texture, range, random, win
     }
   });
   leafMap.wrapS = leafMap.wrapT = THREE.ClampToEdgeWrapping;
-  const green = new THREE.MeshStandardMaterial({map: leafMap, color: '#809b53', side: THREE.DoubleSide, roughness: .88});
+  const green = new THREE.MeshStandardMaterial({map: leafMap, color: '#4a7a2c', side: THREE.DoubleSide, roughness: .88});
   if (windUniform) green.onBeforeCompile = shader => {
     shader.uniforms.farmTime = windUniform;
     shader.vertexShader = 'uniform float farmTime;\n' + shader.vertexShader;
@@ -57,20 +57,20 @@ export function buildFarm(scene, {box, timber, soil, texture, range, random, win
     emit(cone, material, middle.x, middle.y, middle.z, radius / .04, direction.length(), radius / .04, 0, 0, null, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize()));
   }
   const profile = new THREE.Shape();
-  profile.moveTo(-.5, 0);profile.lineTo(-.34, .16);profile.quadraticCurveTo(0, .23, .34, .16);profile.lineTo(.5, 0);profile.closePath();
+  profile.moveTo(-.5, 0);profile.lineTo(-.34, .22);profile.quadraticCurveTo(0, .38, .34, .22);profile.lineTo(.5, 0);profile.closePath();
   const mound = new THREE.ExtrudeGeometry(profile, {depth: 1, bevelEnabled: false, curveSegments: 3});
   mound.rotateY(Math.PI / 2);mound.translate(-.5, 0, 0);
-  const length = site.w - 9, rows = 9, spacing = (site.d - 12) / rows, plants = {corn: 0, tomatoes: 0, cabbage: 0, carrots: 0};
+  const length = 18, rows = 12, spacing = 3.3, plants = {corn: 0, tomatoes: 0, cabbage: 0, carrots: 0};
   // Raised soil has actual volume, drainage furrows, footpaths and drip irrigation.
   emit(box, soil, site.x, .025, site.z, site.w - 3, .05, site.d - 3);
   for (let row = 0; row < rows; row++) {
     const z = site.z - (rows - 1) * spacing / 2 + row * spacing, species = row % 4;
-    emit(mound, soil, site.x, .05, z, length, 1, spacing * .64);
+    emit(mound, soil, site.x, 0, z, length, 1, 2.5);
     for (const side of [-1, 1]) beam([site.x - length / 2, .19, z + side * spacing * .2], [site.x + length / 2, .19, z + side * spacing * .2], .022, hose);
-    for (let col = 0; col < Math.floor(length / 1.8); col++) {
-      const x = site.x - length / 2 + 1 + col * 1.8 + range(-.12, .12);
+    for (let col = 0; col < Math.floor(length / .75); col++) {
+      const x = site.x - length / 2 +  .4 + col * .75 + range(-.12, .12);
       if(random()<.06)continue;
-      const yaw = range(0, Math.PI * 2), growth = range(.78, 1.13), height = growth * 1.65;
+      const yaw = range(0, Math.PI * 2), growth = range(.83, 1), height = growth * 1.5;
       if (species === 0) {
         plants.corn++;
         emit(cone, stem, x, .2 + height / 2, z, 1, height, 1);
@@ -79,9 +79,9 @@ export function buildFarm(scene, {box, timber, soil, texture, range, random, win
       } else if (species === 1) {
         plants.tomatoes++;
         emit(cone, timber, x + .1, .87, z, 1.2, 1.74, 1.2);
-        beam([x, .2, z], [x - .08, 1.5 * growth, z + .06], .023, stem);
+        beam([x, .2, z], [x - .08,  .5 * growth, z + .06], .023, stem);
         for (let branch = 0; branch < 6; branch++) {
-          const angle = yaw + branch * 2.4, y = .4 + branch * .14;
+          const angle = yaw + branch * 2.4, y = .15 + branch * .045;
           const bx = x + Math.sin(angle) * .37, bz = z + Math.cos(angle) * .37;
           beam([x, y, z], [bx, y + .16, bz], .012, stem);
           for (let leaf = 0; leaf < 3; leaf++) emit(smallLeaf, green, bx, y + .12, bz, 1, 1, 1, angle + leaf * 2.1, -.3);
@@ -107,17 +107,18 @@ export function buildFarm(scene, {box, timber, soil, texture, range, random, win
     const x = site.x + range(-length / 2, length / 2), z = site.z + range(-site.d * .41, site.d * .41);
     emit(box, straw, x, .06, z, range(.06, .2), .012, .012, range(0, 6.28));
   }
+  const field=new THREE.Group();field.position.set(site.x,0,site.z);field.rotation.y=Math.PI/2;scene.add(field);
   let instances = 0;
   for (const {geometry, material, data} of batches.values()) {
     const mesh = new THREE.InstancedMesh(geometry, material, data.length);
     data.forEach((p, i) => {
-      dummy.position.set(p.x, p.y, p.z);dummy.rotation.set(p.pitch, p.yaw, 0);
+      dummy.position.set(p.x-site.x, p.y, p.z-site.z);dummy.rotation.set(p.pitch, p.yaw, 0);
       if (p.quaternion) dummy.quaternion.copy(p.quaternion);
       dummy.scale.set(p.sx, p.sy, p.sz);dummy.updateMatrix();mesh.setMatrixAt(i, dummy.matrix);
       if (p.color) mesh.setColorAt(i, new THREE.Color(p.color));
     });
     mesh.castShadow = material !== straw;mesh.receiveShadow = true;
-    mesh.computeBoundingSphere();scene.add(mesh);instances += data.length;
+    mesh.computeBoundingSphere();field.add(mesh);instances += data.length;
   }
-  return {plants, rows, instances, batches: batches.size};
+  return {plants, rows, bedWidth:2.5, bedLength:18, bedHeight:.3, aisle:.8, instances, batches: batches.size};
 }
