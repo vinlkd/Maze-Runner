@@ -45,6 +45,8 @@ export function generateMaze(seed=83731){
  avenue([[-730,0],[-790,0]],1,7,'exit-tunnel');
  // Only these four edges connect the Glade to the inner ring.
  edge(MID,MIN,0);edge(MAX,MID,1);edge(MID,MAX,2);edge(MIN,MID,3);
+ // Extend each passage through the physical 15 m perimeter shell.
+ edge(MID,MIN-1,0);edge(MAX+1,MID,1);edge(MID,MAX+1,2);edge(MIN-1,MID,3);
  // Only these eight edges connect the shared rings to the outer modules.
  for(const s of sectors)edge(s.gate.col,s.gate.row,s.gate.direction);
  const visited=new Uint8Array(N*N),queue=[index(MID,MID)];visited[queue[0]]=1;

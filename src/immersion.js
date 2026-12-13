@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import { WORLD, POND, sectors, sectorSites, PLAYER_SCENE_HEIGHT, moduleAt, regionAt, BRIDGES } from './locations.js';
+import { WORLD, GLADE, POND, sectors, sectorSites, PLAYER_SCENE_HEIGHT, moduleAt, regionAt, BRIDGES } from './locations.js';
 import { gateOpenness, intersectsPanel, setMazeEdge, dailyCycle, samplePatrolPath } from './maze-dynamics.js';
 
 import {bridgeFloorHeight} from './exit-mechanics.js';
@@ -28,14 +28,13 @@ export function createImmersion({scene,renderer,camera,sun,sky,concrete,darkConc
 
   // Two full-height concrete leaves disappear sideways into the perimeter.
   for(let side=0;side<4;side++){
-    const angle=side*Math.PI/2,root=new THREE.Group();root.position.set(Math.sin(angle)*WORLD.clearingHalf,0,-Math.cos(angle)*WORLD.clearingHalf);root.rotation.y=-angle;scene.add(root);
-    for(const x of [-4.8,4.8]){block(darkConcrete,x,21,0,1.6,42,4,root);block(steel,x,18,-1.6,.22,36,.4,root);}
-    block(concrete,0,39,0,12,6,4,root);
-    const leaves=[-1,1].map(sign=>({sign,mesh:block(concrete,sign*6.35,18,0,3.9,36,2.4,root),c:collider()}));
+    const angle=side*Math.PI/2,root=new THREE.Group();root.position.set(Math.sin(angle)*(GLADE.half+7.5),0,-Math.cos(angle)*(GLADE.half+7.5));root.rotation.y=-angle;scene.add(root);
+    const leaves=[-1,1].map(sign=>({sign,mesh:block(concrete,sign*9,50,0,6,100,15,root),c:collider()}));
+    for(const leaf of leaves)bound(leaf.c,root.position.x+Math.cos(angle)*leaf.mesh.position.x,root.position.z+Math.sin(angle)*leaf.mesh.position.x,side%2?15:6,side%2?6:15,0,100);
     const positions=new Float32Array(96*3);for(let i=0;i<96;i++){positions[i*3]=range(-4,4);positions[i*3+1]=range(.1,3);positions[i*3+2]=range(-1.5,1.5);}
     const dustGeo=new THREE.BufferGeometry();dustGeo.setAttribute('position',new THREE.BufferAttribute(positions,3));const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:'#bdb49e',size:.13,transparent:true,opacity:0,depthWrite:false}));root.add(dust);
     entrances.push({root,leaves,angle,openness:1,closed:false,side,dust});
-    block(steel,0,.06,0,10,.12,3,root);
+    block(steel,0,-.025,0,12,.05,15,root);
   }
 
   // Sealed radial modules have one horizontal sliding gate each.
@@ -173,9 +172,9 @@ export function createImmersion({scene,renderer,camera,sun,sky,concrete,darkConc
       const proposed=THREE.MathUtils.damp(gate.openness,openness,.5,activeDt);let blocked=false;
       const moving=Math.abs(proposed-gate.openness)>.0004;gate.dust.material.opacity=THREE.MathUtils.damp(gate.dust.material.opacity,moving?.5:0,2,dt);gate.dust.position.y=Math.sin(clock)*.25;
       if(moving&&weatherElapsed>nextShadowUpdate){renderer.shadowMap.needsUpdate=true;nextShadowUpdate=weatherElapsed+.4;}
-      for(const leaf of gate.leaves){const local=leaf.sign*(1.95+proposed*4.4),x=gate.root.position.x+Math.cos(gate.angle)*local,z=gate.root.position.z+Math.sin(gate.angle)*local;bound(leaf.c,x,z,gate.side%2?2.4:3.9,gate.side%2?3.9:2.4,0,36);if(proposed<gate.openness&&obstructed(leaf.c,player))blocked=true;}
+      for(const leaf of gate.leaves){const local=leaf.sign*(3+proposed*6),x=gate.root.position.x+Math.cos(gate.angle)*local,z=gate.root.position.z+Math.sin(gate.angle)*local;bound(leaf.c,x,z,gate.side%2?15:6,gate.side%2?6:15,0,100);if(proposed<gate.openness&&obstructed(leaf.c,player))blocked=true;}
       if(!blocked)gate.openness=proposed;
-      for(const leaf of gate.leaves){leaf.mesh.position.x=leaf.sign*(1.95+gate.openness*4.4);bound(leaf.c,gate.root.position.x+Math.cos(gate.angle)*leaf.mesh.position.x,gate.root.position.z+Math.sin(gate.angle)*leaf.mesh.position.x,gate.side%2?2.4:3.9,gate.side%2?3.9:2.4,0,36);}
+      for(const leaf of gate.leaves){leaf.mesh.position.x=leaf.sign*(3+gate.openness*6);bound(leaf.c,gate.root.position.x+Math.cos(gate.angle)*leaf.mesh.position.x,gate.root.position.z+Math.sin(gate.angle)*leaf.mesh.position.x,gate.side%2?15:6,gate.side%2?6:15,0,100);}
       const closed=gate.openness<.14;
       if(closed!==gate.closed){gate.closed=closed;const M=WORLD.mid,MIN=WORLD.clearMin,MAX=WORLD.clearMax;const [col,row,d]=[[M,MIN,0],[MAX,M,1],[M,MAX,2],[MIN,M,3]][gate.side];setMazeEdge(cells,WORLD.size,col,row,d,closed);notify();}
     }
