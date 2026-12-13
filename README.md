@@ -1,6 +1,6 @@
-﻿# The Glade
+# Maze Runner - A Clareira
 
-Experiência em Three.js inspirada em Maze Runner. O cenário usa geometria procedural; não inclui modelos ou cenários oficiais do filme.
+Experiência 3D procedural em Three.js, inspirada em Maze Runner.
 
 ## Executar
 
@@ -11,60 +11,40 @@ npm test
 npm run build
 ```
 
-Abra o endereço mostrado pelo Vite. `npm run preview` serve o build de produção.
+## Escala e organização
+
+Conforme a correção solicitada depois da planta técnica, o jogador permanece com **4 unidades de altura**. A Clareira mantém os **290 × 290** da versão anterior. As novas construções, portas, camas, mesas, cercas e escadas usam ampliação de 2 vezes para manter proporção com esse jogador; a distribuição da planta foi expandida para caber na área maior.
+
+O plano base é XZ, com Y para cima, Norte em -Z e centro em (0,0,0). O campo aberto fica a oeste. A leste há 210 árvores de grande porte, e outras 9 formam o agrupamento no extremo noroeste. O terreno tem pequenas ondulações, com bases planas sob as estruturas e trilhas.
+
+As muralhas têm 100 de altura e 15 de espessura. Com a Clareira de 290, o contorno externo mede 320 de lado. Existem quatro aberturas centrais de 12 de largura e 100 de altura, cada uma fechada por duas folhas maciças de 6. Contrafortes de 2 × 1,5 ficam na face interna a cada 10 unidades.
+
+## Construções
+
+- **A Caixa:** plataforma central nivelada com o solo, tampas metálicas deslizantes, proteção em três lados, pórtico com roldana, corda e quatro caixotes. A plataforma sobe e desce pela tecla E.
+- **Torre de Vigilância:** estrutura afunilada, vigas inclinadas, contraventamentos em X, amarrações, escada e plataforma acessível.
+- **Jardins:** 12 canteiros elevados com milho, tomates, repolhos e cenouras, corredores, gotejamento, palha, estacas e baldes.
+- **Amansador:** prisão estreita de troncos, telhado inclinado com pedras e porta de grades funcional.
+- **Sede:** cabana orgânica em domo, entrada para nordeste, paredes de madeira e barro, redes e quatro colchonetes.
+- **Cozinha e Refeitório:** galpão aberto de oito pilares, telhado de duas águas, fogão, chaminé com fumaça, panelas e mesas externas.
+- **Campo Santo:** 14 montes baixos e ovalados, cruzes de gravetos e pequenas placas sem identificação dos locais.
+- **Sala dos Mapas:** cabana circular no bosque, troncos horizontais, telhado cônico, porta maciça para oeste e mesa central com maquete baseada nas paredes reais do labirinto.
+- **Cercado e Matadouro:** três currais, galpão de canto, cochos, porcos e galinhas.
+
+O lago e os galpões extras da organização anterior não fazem parte desta planta.
 
 ## Controles
 
 - WASD/setas: caminhar. Shift: correr. Espaço: pular.
-- Mouse: olhar. Clique no cenário para capturar o cursor.
-- Esc: abrir ou fechar o menu. Modos, destinos, clima e qualidade ficam nesse menu.
-- E: interagir com a Caixa, torre, maquete ou painel do portal. ? noite, perto de uma cama, dormir at? o amanhecer.
-- C: mergulhar no lago. Solte para voltar à superfície.
-- M: ampliar o minimapa. V: alternar as câmeras existentes.
-- No celular, use o joystick, os botões com símbolos e o botão de pausa.
+- Mouse: olhar; clique no cenário para capturar o cursor.
+- E: interagir com a Caixa, torre, prisão ou maquete. À noite, perto dos colchonetes da Sede, dormir até o amanhecer.
+- Esc: menu de modos, destinos, clima, qualidade e Sala de controle.
+- M: ampliar o minimapa. V: alternar perspectivas.
 
-## Organização do mundo
+O labirinto externo continua circular e dividido em oito setores. Cada dia dura 360 segundos; os acessos externos seguem a ordem **7, 1, 5, 2, 6, 4, 8, 3**. A Seção 7 tem lâminas, ponte, abismo e portal com código de oito dígitos. As mudanças de clima continuam graduais.
 
-O labirinto circular tem raio de 805 m, dentro de um grid de 161 × 161 células de 10 m. A Clareira mede 290 × 290 m; seus muros têm aproximadamente 42 m e as quatro portas deslizam horizontalmente. A Caixa ocupa o centro. O jogador tem altura de 4 unidades. As construções têm altura duplicada, casas mais largas e camas e móveis ampliados para acompanhar essa escala. A sede e os alojamentos ficam no noroeste, a plantação no nordeste, o bosque/cemitério e a Sala dos Mapas no sudoeste, e os currais e celeiro no sudeste.
+## Materiais e validação
 
-O anel interno possui corredores de aproximadamente 6 m, muita hera e poucas conexões extras. O anel intermediário tem corredores de 8 m, mais interseções, pontes sobre canais e blocos que deslizam à noite. Nos módulos externos, os corredores comuns têm cerca de 8,8 m. Galerias e câmaras são mais largas.
+Concreto, madeira e solo usam mapas PBR locais de cor, normal, rugosidade e oclusão. Fontes e licença CC0: [Poly Haven](https://polyhaven.com/license), listadas em [public/textures/SOURCES.md](public/textures/SOURCES.md). A grama e as copas usam instâncias e níveis de detalhe por distância.
 
-As oito seções externas compartilham uma linguagem de concreto brutalista. Variam em topologia, cobertura vegetal, poças e aberturas zenitais. Cada uma possui sua própria câmara de origem e patrulha de Verdugos articulados.
-
-## Acabamento visual
-
-Os muros combinam placas de concreto em relevo com juntas, manchas de umidade e textura com escala em metros. O concreto, a madeira e os diferentes tipos de solo usam mapas de cor, normal, rugosidade e oclusão. As texturas estão incluídas no projeto e não precisam de uma conexão com servidores externos durante o jogo. Fontes e licença CC0: [Poly Haven](https://polyhaven.com/license); lista em [public/textures/SOURCES.md](public/textures/SOURCES.md).
-
-A plantação tem nove canteiros elevados com milho, tomates tutorados, repolhos e cenouras, sulcos de drenagem, mangueiras de gotejamento e cobertura de palha. A grama tem folhas curvas, variação de densidade e movimento ao vento. A quantidade de geometria diminui com a distância. O bosque tem uma cobertura de solo diferente da parte aberta da Clareira.
-
-O observatório ocupa uma área de 8 × 8 unidades perto do centro, com plataforma a 16,8 unidades do solo. A altura do jogador continua em 4 unidades. Os materiais escurecem e ficam menos ásperos conforme a chuva aumenta.
-
-## Ciclo diário
-
-Cada dia dura 360 segundos de simulação. As portas centrais fecham gradualmente ao anoitecer e abrem ao amanhecer. O único portão externo selecionado segue a sequência:
-
-**7 → 1 → 5 → 2 → 6 → 4 → 8 → 3**, repetindo a cada oito dias.
-
-As fronteiras radiais possuem paredes físicas: não é possível cruzar para outro módulo por uma rota lateral. Na troca de dia, o portão anterior fecha antes de o novo abrir. As portas aguardam se o jogador estiver na área de fechamento. À noite, blocos do anel intermediário mudam suas posições nos eixos X/Z.
-
-Destinos fechados levam o jogador até o lado interno do portão correspondente; as câmeras de observação continuam disponíveis. No modo Sala de controle, o menu permite avançar o dia e acompanhar os oito feeds das câmeras discretas dos setores.
-
-## Seção 7
-
-A Seção 7 possui uma aproximação reta, cinco pares de lâminas que fecham em sequência, uma ponte e uma plataforma circular suspensa sobre um abismo real. O túnel industrial é iluminado em vermelho.
-
-Aproxime-se do painel e pressione E. Digite os oito dígitos no painel que aparece no menu. A sequência está registrada na interação com a maquete da Sala dos Mapas. Um código correto abre fisicamente o portal; atravesse o túnel para encontrar a saída. Uma queda retorna o jogador a um ponto seguro.
-
-## Clima e renderização
-
-As mudanças de clima preservam a atmosfera atual e fazem transições em etapas. Na tempestade, nuvens e vento se formam antes da garoa; a chuva ganha força e os raios só começam depois. Ao abrir o tempo, a chuva acaba antes da dispersão das nuvens. O calor também aumenta e diminui gradualmente. O menu permite ligar o clima variável e pausar a passagem do tempo.
-
-O minimapa é o único painel permanente da versão desktop. O modo automático mantém alcance de 1.250 m; Alta e Ultra ampliam para 1.900 m e 2.800 m. Paredes e vegetação usam instâncias por região; a folhagem distante reduz seu número de planos. As câmeras de vigilância atualizam seus feeds alternadamente.
-
-## Validação
-
-Os testes verificam escala e quadrantes, paredes recíprocas, limites fechados, quatro portas centrais, oito acessos externos, isolamento diário dos módulos, ordem do ciclo, progressão das lâminas, código de saída, pisos e abismos, patrulhas, movimento do jogador e transições de todos os climas.
-
-## Histórico de versionamento
-
-O histórico foi reconstruído em 12/12/2026 a partir dos registros locais das edições de 3, 4, 7 e 12 de dezembro de 2026. Cada commit de alteração corresponde ao estado recuperado após um pedido. A data de autoria vem do registro original da edição; a data de criação do commit registra a reconstrução. As mensagens incluem também o horário do pedido correspondente.
+Os testes verificam a escala do jogador, a organização, os acessos das muralhas, contrafortes, vegetação, topografia, pisos, portas, camas, conexões do labirinto, isolamento dos setores, salto, clima e mecânica da saída. O histórico anterior foi reconstruído dos registros locais; as novas alterações são registradas nas datas reais dos commits.
